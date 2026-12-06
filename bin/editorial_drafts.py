@@ -3,6 +3,15 @@ import sqlite3, json, re, argparse, time
 from pathlib import Path
 from wiki_inventory import api
 
+def fetch_with_backoff(url, params, agent):
+    for delay in (15, 30, 60, 120):
+        try: return api(url, params, agent)
+        except RuntimeError as err:
+            if 'maxlag' not in str(err): raise
+            print('Wikidata replica lag: pausing for',delay,'seconds',flush=True)
+            time.sleep(delay)
+    return api(url, params, agent)
+
 LANGS=['cs','sk','en','pl','de','uk']
 T={
 'cs':{'P585':'U tématu „{name}“ je uveden rok {year}.','P571':'Vznik tématu „{name}“ je datován do roku {year}.','P580':'Začátek je datován do roku {year}.','P582':'Konec je datován do roku {year}.','P569':'Rok narození je {year}.','P570':'Rok úmrtí je {year}.','P577':'Vydání je datováno do roku {year}.','bce':'př. n. l.'},
@@ -53,7 +62,7 @@ def main():
     db=sqlite3.connect(a.db);db.executescript(DDL)
     ids=[r[0] for r in db.execute("SELECT DISTINCT wikidata FROM wiki_candidates WHERE wikidata IS NOT NULL AND wikidata NOT IN (SELECT qid FROM editorial_queue) ORDER BY wikidata LIMIT ?",(a.limit,)) if re.fullmatch(r'Q[1-9]\d*',r[0])]
     for i in range(0,len(ids),20):
-        data=api('https://www.wikidata.org/w/api.php',{'action':'wbgetentities','ids':'|'.join(ids[i:i+20]),'props':'labels|claims|info','languages':'|'.join(LANGS)},a.agent)
+        data=fetch_with_backoff('https://www.wikidata.org/w/api.php',{'action':'wbgetentities','ids':'|'.join(ids[i:i+20]),'props':'labels|claims|info','languages':'|'.join(LANGS)},a.agent)
         for qid,entity in data.get('entities',{}).items():
             if 'missing' not in entity and entity.get('id')==qid:save(db,entity)
         time.sleep(2)
