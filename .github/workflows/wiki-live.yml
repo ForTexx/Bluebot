@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   import:
     runs-on: ubuntu-latest
@@ -22,6 +23,13 @@ jobs:
           php-version: '8.4'
           extensions: pdo_sqlite, sqlite3
           coverage: none
+      - name: Restore successful partial SQLite checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: wiki-api-checkpoint
+          path: output
+          run-id: 47646277497
+          github-token: ${{ github.token }}
       - name: Discover all active Wikipedia editions from Wikimedia
         run: |
           mkdir -p output
