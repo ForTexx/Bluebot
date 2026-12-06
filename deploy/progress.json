@@ -1,13 +1,13 @@
 {
-  "fact_rows": 1000,
+  "fact_rows": 2000,
   "linked_total": 5525,
-  "linked_remaining": 4525,
+  "linked_remaining": 3525,
   "unavailable": 0,
-  "drafts": 4006,
+  "drafts": 7125,
   "language_tasks": 37836,
   "published": 150,
   "identity_tasks": 4686,
-  "status": "paused_external_service",
-  "checked_at": "2026-12-06T20:49:01Z",
-  "run_id": 47699772511
+  "status": "batch_finished",
+  "checked_at": "2026-12-06T21:17:51.644991+00:00",
+  "run_id": 47702703322
 }
