@@ -9,10 +9,10 @@ def load(db):
  db.commit()
 def test(db):
  load(db);load(db)
- assert db.execute('SELECT count(*) FROM articles').fetchone()[0]==len(rows)==96
+ assert db.execute('SELECT count(*) FROM articles').fetchone()[0]==len(rows)==114
  assert db.execute('SELECT count(distinct lang) FROM articles').fetchone()[0]==6
  assert db.execute('SELECT count(*) FROM editions').fetchone()[0]==0
- assert db.execute('SELECT count(*) FROM topics').fetchone()[0]==16
+ assert db.execute('SELECT count(*) FROM topics').fetchone()[0]==19
  select="SELECT a.title FROM articles a JOIN topics t ON t.id=a.topic WHERE a.status='published' AND a.lang=?"
  for q in ['vznik zeme','Vznik Země']:
   expr=' AND '.join('"'+v+'"*' for v in q.split())
@@ -24,7 +24,7 @@ def test(db):
  db.execute("UPDATE articles SET body='Rucni redakcni uprava' WHERE topic='earth' AND lang='cs'");load(db)
  assert db.execute("SELECT body FROM articles WHERE topic='earth' AND lang='cs'").fetchone()[0]=='Rucni redakcni uprava'
  assert db.execute("SELECT count(*) FROM article_fts WHERE article_fts MATCH 'redakcni'").fetchone()[0]==1
- print('PASS: 96 rows, 6 languages, order, filters, FTS diacritics, rank, idempotence, editorial preservation, index updates, integrity.')
+ print('PASS: 114 rows, 6 languages, order, filters, FTS diacritics, rank, idempotence, editorial preservation, index updates, integrity.')
 if __name__=='__main__':
  with sqlite3.connect(':memory:') as db:test(db)
  with sqlite3.connect(root/'private/content.sqlite') as db:load(db)
