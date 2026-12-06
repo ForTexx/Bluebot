@@ -1,0 +1,4 @@
+private/*.sqlite*
+private/config.php
+__pycache__/
+*.pyc
