@@ -1,0 +1,43 @@
+name: Original historical articles SQLite
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['private/original-articles.json','bin/import_originals.py','.github/workflows/original-articles.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wiki-api-checkpoint
+          path: output
+          run-id: 47646422995
+          github-token: ${{ github.token }}
+      - run: |
+          python3 bin/import_originals.py --db output/wiki.sqlite
+          python3 bin/import_originals.py --db output/wiki.sqlite
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, sqlite3
+          coverage: none
+      - run: |
+          php -r '$d=new PDO("sqlite:output/wiki.sqlite");if((int)$d->query("SELECT count(*) FROM articles WHERE status=\x27published\x27")->fetchColumn()!==24)exit(1); echo "PASS: 24 articles via PDO SQLite\n";'
+          python3 - <<'PY'
+          import sqlite3
+          d=sqlite3.connect('output/wiki.sqlite')
+          assert d.execute('SELECT count(*) FROM topics').fetchone()[0]==4
+          assert d.execute('SELECT count(*) FROM wiki_candidates').fetchone()[0]==661
+          assert d.execute("SELECT title FROM articles JOIN topics ON topics.id=articles.topic WHERE lang='cs' ORDER BY start_year").fetchone()[0]=='Konec věku dinosaurů'
+          assert d.execute("SELECT count(*) FROM article_fts WHERE article_fts MATCH 'gutenberg'").fetchone()[0]>0
+          print('PASS: timeline, FTS5, metadata preserved, repeated import')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-articles-sqlite
+          path: output/wiki.sqlite
