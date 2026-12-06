@@ -20,24 +20,36 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 tests/test_bulk_fact_drafts.py
       - name: Restore newest complete article coverage and editorial checkpoint
+        id: restore
         run: |
           mkdir -p output prev coverage
-          cov=$(gh run list --workflow all-articles.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          ed=$(gh run list --workflow linked-editorial.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          retry_gh() {
+            local attempt delay
+            for attempt in 1 2 3 4; do
+              if gh "$@"; then return 0; fi
+              if [ "$attempt" -eq 4 ]; then return 1; fi
+              delay=$((attempt * 15))
+              echo "::warning::GitHub request failed; retry in ${delay}s" >&2
+              sleep "$delay"
+            done
+          }
+          cov=$(retry_gh run list --workflow all-articles.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          ed=$(retry_gh run list --workflow linked-editorial.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           test -n "$cov" && test -n "$ed"
           restored=0
-          for run in $(gh run list --workflow bulk-drafts.yml --status completed --limit 12 --json databaseId --jq '.[].databaseId'); do
-            rm -f output/wiki.sqlite
-            if gh run download "$run" -n bulk-drafts -D output && PYTHONPATH=bin python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=4006"; then
+          for run in $(retry_gh run list --workflow bulk-drafts.yml --status completed --limit 12 --json databaseId --jq '.[].databaseId'); do
+            rm -rf output
+            mkdir -p output
+            if retry_gh run download "$run" -n bulk-drafts -D output && PYTHONPATH=bin python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=4006; assert d.execute('SELECT count(*) FROM wiki_candidates').fetchone()[0]>=11780; assert d.execute('SELECT count(*) FROM rewrite_facts').fetchone()[0]>=1000; assert not d.execute('PRAGMA foreign_key_check').fetchall()"; then
               echo "Restored valid checkpoint from run $run"
               restored=1
               break
             fi
           done
           test "$restored" = 1
-          gh run download "$cov" -n complete-article-coverage -D coverage
+          retry_gh run download "$cov" -n complete-article-coverage -D coverage
           python3 bin/merge_checkpoint.py coverage/wiki.sqlite --db output/wiki.sqlite
-          gh run download "$ed" -n linked-editorial -D prev
+          retry_gh run download "$ed" -n linked-editorial -D prev
           PYTHONPATH=bin python3 - <<'PY'
           import sqlite3
           with sqlite3.connect('output/wiki.sqlite') as db:
@@ -47,9 +59,20 @@ jobs:
               assert db.execute('SELECT count(*) FROM editorial_drafts').fetchone()[0]>=598
           PY
       - name: Process next bounded batch without hammering the service
-        run: python3 bin/bulk_fact_drafts.py --db output/wiki.sqlite --agent 'myBlueBot/1.8 (https://mybluebot.com)' --limit 1000
+        run: |
+          status=0
+          python3 bin/bulk_fact_drafts.py --db output/wiki.sqlite --agent 'myBlueBot/1.8 (https://mybluebot.com)' --limit 1000 || status=$?
+          if [ "$status" = 75 ]; then
+            echo "::warning::Wikidata temporarily unavailable; validated partial checkpoint retained; not complete."
+            printf 'paused_external_service\n' > output/batch-status.txt
+          elif [ "$status" != 0 ]; then
+            exit "$status"
+          else
+            printf 'batch_finished\n' > output/batch-status.txt
+          fi
       - name: Verify and export actual queue state
-        if: always()
+        if: always() && steps.restore.outcome == 'success'
+        id: verify
         run: |
           test -s output/wiki.sqlite
           python3 bin/all_articles.py --db output/wiki.sqlite --report output/coverage.json
@@ -72,7 +95,7 @@ jobs:
                   with open('output/'+table+'.json','w',encoding='utf-8') as f:json.dump(rows,f,ensure_ascii=False,indent=2)
           PY
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.verify.outcome == 'success'
         with:
           name: bulk-drafts
           path: output/
