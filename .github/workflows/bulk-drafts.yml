@@ -1,8 +1,5 @@
 name: Bulk original fact drafts
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/bulk-drafts.yml']
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
@@ -131,6 +128,17 @@ jobs:
           fi
           rm -f private/render-snapshot.sqlite
           python3 bin/export_render_snapshot.py output/wiki.sqlite private/render-snapshot.sqlite --stats private/render-stats.json
+          docker build -f deploy/Render.Dockerfile -t mybluebot-final .
+          docker run -d --name final-preview -p 127.0.0.1:10000:10000 -e RENDER_EXTERNAL_URL=https://example.invalid mybluebot-final
+          trap 'docker logs final-preview; docker rm -f final-preview >/dev/null' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:10000/cs/ >/tmp/final-home && break; sleep 1; done
+          grep -q 'Vznik vesmíru' /tmp/final-home
+          curl -fsS 'http://127.0.0.1:10000/cs/catalog/?edition=cs' >/tmp/final-catalog
+          grep -q 'Katalog Wikipedie' /tmp/final-catalog
+          curl -fsS 'http://127.0.0.1:10000/cs/search/?q=vznik+zeme' >/tmp/final-search
+          grep -q 'Vznik Země' /tmp/final-search
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:10000/private/content.sqlite)" = 404
+          docker exec final-preview php /var/www/mybluebot/bin/require-sqlite.php
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f private/render-snapshot.sqlite private/render-stats.json
@@ -138,5 +146,6 @@ jobs:
             git commit -m "Prepare validated public-only Render snapshot after linked batches"
             git push origin HEAD:feature/encyclopedia-v1
           fi
-          echo "Linked batch phase finished. Unresolved identity, translation, and editorial review states remain in the private checkpoint artifact."
+          git push origin HEAD:render-encyclopedia-ready
+          echo "Validated snapshot pushed to Render auto-deploy branch. Unresolved identity, translation, and editorial review states remain in the private checkpoint artifact."
           gh workflow disable bulk-drafts.yml --repo ForTexx/Bluebot
