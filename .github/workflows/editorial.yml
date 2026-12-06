@@ -1,0 +1,39 @@
+name: Editorial draft generation
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['bin/editorial_drafts.py','tests/test_editorial.py','.github/workflows/editorial.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_editorial.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: wiki-api-checkpoint
+          path: output
+          run-id: 47646422995
+          github-token: ${{ github.token }}
+      - run: python3 bin/editorial_drafts.py --db output/wiki.sqlite --agent 'myBlueBot/1.1 (https://mybluebot.com)' --limit 200
+      - run: |
+          python3 - <<'PY'
+          import sqlite3,json
+          db=sqlite3.connect('output/wiki.sqlite')
+          db.row_factory=sqlite3.Row
+          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          rows=[dict(r) for r in db.execute("SELECT * FROM editorial_drafts ORDER BY year IS NULL,year,qid,lang")]
+          with open('output/drafts.json','w') as f:json.dump(rows,f,ensure_ascii=False,indent=2)
+          print("DRAFT_ROWS",len(rows))
+          for r in rows[:8]:print(r['lang'],r['title'],r['body'])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: editorial-drafts
+          path: output/
