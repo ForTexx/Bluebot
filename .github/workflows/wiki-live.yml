@@ -1,0 +1,46 @@
+name: Live Wikimedia API inventory
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['.github/workflows/wiki-live.yml', 'bin/wiki_inventory.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WIKI_AGENT: 'myBlueBot/1.1 (https://mybluebot.com)'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, sqlite3
+          coverage: none
+      - name: Discover all active Wikipedia editions from Wikimedia
+        run: |
+          mkdir -p output
+          python3 bin/wiki_inventory.py --db output/wiki.sqlite --agent "$WIKI_AGENT" --discover
+      - name: Fetch first two real batches in each UI language
+        run: |
+          for lang in cs sk en pl de uk; do
+            python3 bin/wiki_inventory.py --db output/wiki.sqlite --agent "$WIKI_AGENT" --edition "$lang" --requests 2
+          done
+      - name: Fetch first batch from additional editions
+        run: python3 bin/wiki_inventory.py --db output/wiki.sqlite --agent "$WIKI_AGENT" --requests 12
+      - name: Verify and report live rows using actual PDO SQLite
+        run: |
+          php -r '$d=new PDO("sqlite:output/wiki.sqlite",null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]); if($d->query("PRAGMA integrity_check")->fetchColumn()!=="ok")exit(1); $n=(int)$d->query("SELECT count(*) FROM wiki_candidates")->fetchColumn(); $e=(int)$d->query("SELECT count(*) FROM editions")->fetchColumn(); if($n<1||$e<6)exit(1); echo "LIVE_EDITIONS=$e\nLIVE_CANDIDATES=$n\n"; foreach($d->query("SELECT edition,count(*) AS n FROM wiki_candidates GROUP BY edition ORDER BY edition") as $r)echo $r["edition"]." ".$r["n"]."\n";'
+      - name: Export SQLite checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiki-api-checkpoint
+          path: output/wiki.sqlite
+          if-no-files-found: warn
+          retention-days: 30
