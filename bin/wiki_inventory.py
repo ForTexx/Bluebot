@@ -31,8 +31,10 @@ def inventory(db, matrix):
     return len(entries)
 
 def ingest(db, code, payload):
-    if 'error' in payload or 'query' not in payload or 'pages' not in payload['query']: raise ValueError('Invalid API response')
-    pages=payload['query']['pages']; next_page=payload.get('continue')
+    if 'error' in payload: raise ValueError('API returned error')
+    next_page=payload.get('continue'); query=payload.get('query', {})
+    if not isinstance(query,dict) or ('pages' not in query and not next_page and payload.get('batchcomplete') is not True): raise ValueError('Invalid API response')
+    pages=query.get('pages', [])
     if not isinstance(pages,list) or (next_page is not None and not isinstance(next_page,dict)): raise ValueError('Invalid page batch')
     records=[(code,p['pageid'],p['title'],p.get('pageprops',{}).get('wikibase_item')) for p in pages if p.get('ns')==0 and 'pageid' in p and not p.get('missing')]
     with db:
