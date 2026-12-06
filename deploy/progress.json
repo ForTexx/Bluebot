@@ -1,0 +1,13 @@
+{
+  "fact_rows": 1000,
+  "linked_total": 5525,
+  "linked_remaining": 4525,
+  "unavailable": 0,
+  "drafts": 4006,
+  "language_tasks": 37836,
+  "published": 150,
+  "identity_tasks": 4686,
+  "status": "paused_external_service",
+  "checked_at": "2026-12-06T20:49:01Z",
+  "run_id": 47699772511
+}
