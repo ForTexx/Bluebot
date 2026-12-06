@@ -4,7 +4,7 @@
 <body><main><header>myBlueBot<span style="color:white">.</span></header><h1>Encyklopedie se připravuje</h1><p class="muted">Skutečný průběh poslední ověřené dávky. Stránka se obnovuje každou minutu.</p>
 <section><strong>Získávání faktických údajů z Wikidata</strong><div class="value" id="fp">–</div><progress id="fb" max="100" value="0" aria-label="Získávání faktů"></progress><p id="fc"></p><small>Procento se vztahuje pouze k aktuálně importovaným propojeným tématům, nikoli celé Wikipedii.</small></section>
 <section><strong>Vytvořené textové návrhy v šesti jazycích</strong><div class="value" id="dp">–</div><progress id="db" max="100" value="0" aria-label="Textové návrhy"></progress><p id="dc"></p><small>Návrhy nejsou automaticky schválené články.</small></section>
-<section><strong>Další údaje</strong><p id="published"></p><p id="identity"></p><p id="remaining"></p><p id="status" class="status">Načítání posledního checkpointu…</p><p id="checked" class="muted"></p></section>
+<section><strong>Další údaje</strong><p id="published"></p><p id="localization"></p><p id="identity"></p><p id="remaining"></p><p id="status" class="status">Načítání posledního checkpointu…</p><p id="checked" class="muted"></p></section>
 <p>Aplikace se automaticky nasadí po vyčerpání dostupné propojené dávky, exportu a úspěšných testech. Neověřené návrhy zůstanou neveřejné.</p><p><a href="https://github.com/ForTexx/Bluebot/actions/workflows/bulk-drafts.yml">Průběh dávkování na GitHubu</a></p>
 </main><script>
 const fmt=n=>new Intl.NumberFormat('cs-CZ').format(n);const set=(id,v)=>document.getElementById(id).textContent=v;
@@ -16,6 +16,7 @@ fetch('/progress.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('missin
  set('dp',p.toLocaleString('cs-CZ',{maximumFractionDigits:2})+' %');document.getElementById('db').value=p;
  set('dc',fmt(d.drafts)+' / '+fmt(d.language_tasks)+' jazykových úloh s návrhem');
  set('published',fmt(d.published)+' publikovaných vlastních textů (samostatná kolekce)');
+ set('localization',d.localization_pending===undefined?'':fmt(d.localization_pending)+' návrhů s názvy v původním jazyce – čekají na jazykovou kontrolu.');
  set('identity',fmt(d.identity_tasks)+' jazykových úloh bez potvrzené identity');
  set('remaining','Zbývá '+fmt(d.linked_remaining)+' propojených entit; '+fmt(d.unavailable)+' nedostupných.');
  set('status',d.status==='paused_external_service'?'Wikidata je dočasně přetížené. Checkpoint je uložen; další dávka naváže.':d.linked_remaining===0?'Propojená dávka vyčerpána; ověřuje se export.':'Další dávka naváže na poslední uložený checkpoint.');
