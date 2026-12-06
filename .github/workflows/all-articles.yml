@@ -1,0 +1,50 @@
+name: Complete article coverage
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['.github/workflows/all-articles.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_all_articles.py
+      - run: |
+          mkdir -p output prev
+          inv=$(gh run list --workflow resume-wiki.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          ed=$(gh run list --workflow linked-editorial.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          test -n "$inv" && test -n "$ed"
+          gh run download "$inv" -n resumable-wiki -D output
+          gh run download "$ed" -n linked-editorial -D prev
+          PYTHONPATH=bin python3 - <<'PY'
+          import sqlite3
+          from editorial_drafts import DDL
+          with sqlite3.connect('output/wiki.sqlite') as db:
+              db.executescript(DDL)
+              db.execute("ATTACH DATABASE 'prev/wiki.sqlite' AS prev")
+              for t in ('editorial_queue','editorial_drafts'):
+                  db.execute(f'INSERT OR IGNORE INTO main.{t} SELECT * FROM prev.{t}')
+          PY
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, sqlite3
+      - run: |
+          cp private/config.example.php private/config.php
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('private/config.php');p.write_text(p.read_text().replace("__DIR__.'/content.sqlite'","dirname(__DIR__).'/output/wiki.sqlite'"))
+          PY
+          php bin/import.php
+          python3 bin/all_articles.py --db output/wiki.sqlite --report output/coverage.json
+          python3 bin/catalog_index.py --db output/wiki.sqlite
+      - uses: actions/upload-artifact@v4
+        with:
+          name: complete-article-coverage
+          path: output/
