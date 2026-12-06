@@ -36,7 +36,7 @@ jobs:
               assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
               assert db.execute('SELECT count(*) FROM wiki_candidates').fetchone()[0]>=661
           PY
-      - name: Continue next 50 serial API requests
+      - name: Continue next 50 serial API requests (1.6)
         run: python3 bin/wiki_inventory.py --db output/wiki.sqlite --agent "$WIKI_AGENT" --requests 50
       - name: Verify database and create checkpoint report
         if: always()
