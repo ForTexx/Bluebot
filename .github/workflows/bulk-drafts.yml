@@ -4,8 +4,8 @@ on:
     - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
-  contents: read
-  actions: read
+  contents: write
+  actions: write
 concurrency:
   group: wiki-bulk-drafts
   cancel-in-progress: false
@@ -93,3 +93,21 @@ jobs:
         with:
           name: bulk-drafts
           path: output/
+      - name: Prepare sanitized Render snapshot only after available entity batches finish
+        if: success()
+        run: |
+          if ! python3 -c "import json; d=json.load(open('output/completion.json')); assert d['linked_remaining']==0 and d['pending_relation_labels']==0"; then
+            echo "Batch phase still unfinished; no deployment snapshot committed."
+            exit 0
+          fi
+          rm -f private/render-snapshot.sqlite
+          python3 bin/export_render_snapshot.py output/wiki.sqlite private/render-snapshot.sqlite --stats private/render-stats.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f private/render-snapshot.sqlite private/render-stats.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Prepare validated public-only Render snapshot after linked batches"
+            git push origin HEAD:feature/encyclopedia-v1
+          fi
+          echo "Linked batch phase finished. Unresolved identity, translation, and editorial review states remain in the private checkpoint artifact."
+          gh workflow disable bulk-drafts.yml --repo ForTexx/Bluebot
