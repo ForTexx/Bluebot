@@ -13,7 +13,7 @@ concurrency:
 jobs:
   draft:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: python3 tests/test_linked_data.py
@@ -36,10 +36,14 @@ jobs:
               for table in ('editorial_queue','editorial_drafts'):
                   db.execute(f'INSERT OR IGNORE INTO main.{table} SELECT * FROM prev.{table}')
                   assert db.execute(f'SELECT count(*) FROM main.{table}').fetchone()[0]>=db.execute(f'SELECT count(*) FROM prev.{table}').fetchone()[0]
-              assert db.execute('SELECT count(*) FROM editorial_drafts').fetchone()[0]>=248
+              assert db.execute('SELECT count(*) FROM editorial_drafts').fetchone()[0]>=342
               assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
           PY
-      - run: python3 bin/editorial_linked_data.py --db output/wiki.sqlite --agent 'myBlueBot/1.7 (https://mybluebot.com)' --limit 50
+      - name: Process up to 200 additional entities in four serial batches
+        run: |
+          for batch in 1 2 3 4; do
+            python3 bin/editorial_linked_data.py --db output/wiki.sqlite --agent 'myBlueBot/1.8 (https://mybluebot.com)' --limit 50
+          done
       - name: Export review-only texts and integrity report
         run: |
           python3 - <<'PY'
