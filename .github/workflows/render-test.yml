@@ -1,0 +1,26 @@
+name: Render Docker preview validation
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['Dockerfile','deploy/**','private/config.render.php','.github/workflows/render-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mybluebot-preview .
+      - run: |
+          docker run -d --name preview -p 10000:10000 -e RENDER_EXTERNAL_URL=https://example.invalid mybluebot-preview
+          for i in $(seq 1 30); do curl -fsS http://localhost:10000/cs/ >/tmp/home && break; sleep 1; done
+          grep -q 'Vznik vesmíru' /tmp/home
+          curl -fsS 'http://localhost:10000/cs/catalog/?edition=cs' | grep -q 'Katalog Wikipedie'
+          curl -fsS 'http://localhost:10000/cs/search/?q=vznik+zeme' | grep -q 'Vznik Země'
+          curl -fsSI http://localhost:10000/cs/ | grep -qi 'x-robots-tag: noindex'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:10000/private/content.sqlite)" = 404
+          docker exec preview php /var/www/mybluebot/bin/require-sqlite.php
+      - if: always()
+        run: docker logs preview || true
