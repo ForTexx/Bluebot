@@ -1,5 +1,9 @@
 """Generate review-only fact paragraphs using batched official Wikidata API."""
-import argparse,json,sqlite3,time,urllib.error
+import argparse,json,sqlite3,time,urllib.error,sys
+from email.utils import parsedate_to_datetime
+from datetime import datetime,timezone
+class TemporaryServiceError(RuntimeError):
+    pass
 from pathlib import Path
 from all_articles import queue,labels,relations,paragraph,report
 from editorial_drafts import facts,LANGS,save
@@ -10,12 +14,15 @@ def get_entities(ids,agent,props='labels|claims|info'):
             data=api('https://www.wikidata.org/w/api.php',{'action':'wbgetentities','ids':'|'.join(ids),'props':props,'languages':'|'.join(LANGS)},agent)
             return data.get('entities',{})
         except (RuntimeError,urllib.error.HTTPError) as e:
-            if 'maxlag' not in str(e) and getattr(e,'code',0) not in (429,503):raise
+            if 'maxlag' not in str(e) and getattr(e,'code',0) not in (429,502,503,504):raise
             retry=getattr(e,'headers',{}).get('Retry-After','') if getattr(e,'headers',None) else ''
             if retry.isdigit():delay=max(delay,int(retry))
-            if delay>120:raise RuntimeError('Service requests extended backoff; stop batch')
+            elif retry:
+                try:delay=max(delay,int((parsedate_to_datetime(retry)-datetime.now(timezone.utc)).total_seconds()))
+                except (TypeError,ValueError,OverflowError):pass
+            if delay>120:raise TemporaryServiceError('Service requests extended backoff; stop batch')
             print('Service backoff',delay,flush=True);time.sleep(delay)
-    raise RuntimeError('Service busy; stop batch without claiming completion')
+    raise TemporaryServiceError('Service busy; stop batch without claiming completion')
 def render_cached(db):
     with db:
         for q,n,y,r,v in db.execute('SELECT * FROM rewrite_facts'):
@@ -72,6 +79,12 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--db',type=Path,required=True);p.add_argument('--agent',required=True);p.add_argument('--limit',type=int,default=300,choices=range(1,1001));a=p.parse_args()
     with sqlite3.connect(a.db) as db:
         db.execute('PRAGMA foreign_keys=ON')
-        generate(db,a.agent,a.limit)
+        try:
+            generate(db,a.agent,a.limit)
+        except TemporaryServiceError as exc:
+            assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+            print('TEMPORARY_API_PAUSE:',exc,flush=True)
+            print(json.dumps(report(db),ensure_ascii=False))
+            sys.exit(75)
         assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
         print(json.dumps(report(db),ensure_ascii=False))
