@@ -60,6 +60,7 @@ def generate(db,agent,limit,loader=get_entities,pause=2):
                 for q in batch:
                     e=items.get(q,{})
                     if e.get('id')==q and 'missing' not in e:db.execute('INSERT OR IGNORE INTO rewrite_labels VALUES(?,?)',(q,json.dumps(labels(e),ensure_ascii=False)))
+                    elif 'missing' in e:db.execute('INSERT OR IGNORE INTO rewrite_labels VALUES(?,?)',(q,'{}'))
             if pause:time.sleep(pause)
     finally:
         render_cached(db)
