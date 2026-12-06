@@ -1,0 +1,36 @@
+name: Integration source and PHP driver
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['.github/workflows/export-integration.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p output
+          git archive --format=zip --output=output/remote-source.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remote-source
+          path: output/remote-source.zip
+  driver:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Download exact signed-repository Debian package
+        run: |
+          apt-get update
+          mkdir -p output
+          cd output
+          apt-get download 'php8.4-sqlite3=8.4.24-1~deb13u1'
+          dpkg-deb --info *.deb
+          sha256sum *.deb > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debian-php84-sqlite
+          path: output/
