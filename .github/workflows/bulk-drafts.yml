@@ -2,7 +2,7 @@ name: Bulk original fact drafts
 on:
   push:
     branches: [feature/encyclopedia-v1]
-    paths: ['.github/workflows/bulk-drafts.yml']
+    paths: ['private/bulk-retry.txt']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +13,7 @@ concurrency:
 jobs:
   draft:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -25,14 +25,18 @@ jobs:
           cov=$(gh run list --workflow all-articles.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           ed=$(gh run list --workflow linked-editorial.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           test -n "$cov" && test -n "$ed"
-          bulk=$(gh run list --workflow bulk-drafts.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [ -n "$bulk" ]; then
-            gh run download "$bulk" -n bulk-drafts -D output
-            gh run download "$cov" -n complete-article-coverage -D coverage
-            python3 bin/merge_checkpoint.py coverage/wiki.sqlite --db output/wiki.sqlite
-          else
-            gh run download "$cov" -n complete-article-coverage -D output
-          fi
+          restored=0
+          for run in $(gh run list --workflow bulk-drafts.yml --branch feature/encyclopedia-v1 --status completed --limit 12 --json databaseId --jq '.[].databaseId'); do
+            rm -f output/wiki.sqlite
+            if gh run download "$run" -n bulk-drafts -D output && PYTHONPATH=bin python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=4006"; then
+              echo "Restored valid checkpoint from run $run"
+              restored=1
+              break
+            fi
+          done
+          test "$restored" = 1
+          gh run download "$cov" -n complete-article-coverage -D coverage
+          python3 bin/merge_checkpoint.py coverage/wiki.sqlite --db output/wiki.sqlite
           gh run download "$ed" -n linked-editorial -D prev
           PYTHONPATH=bin python3 - <<'PY'
           import sqlite3
@@ -42,11 +46,8 @@ jobs:
                   db.execute(f'INSERT OR IGNORE INTO main.{t} SELECT * FROM prev.{t}')
               assert db.execute('SELECT count(*) FROM editorial_drafts').fetchone()[0]>=598
           PY
-      - name: Process remaining linked entities in up to five bounded batches
-        run: |
-          for batch in 1 2 3 4 5; do
-            python3 bin/bulk_fact_drafts.py --db output/wiki.sqlite --agent 'myBlueBot/1.8 (https://mybluebot.com)' --limit 1000
-          done
+      - name: Process next bounded batch without hammering the service
+        run: python3 bin/bulk_fact_drafts.py --db output/wiki.sqlite --agent 'myBlueBot/1.8 (https://mybluebot.com)' --limit 1000
       - name: Verify and export actual queue state
         if: always()
         run: |
@@ -57,6 +58,10 @@ jobs:
           with sqlite3.connect('output/wiki.sqlite') as db:
               db.row_factory=sqlite3.Row
               assert not db.execute('PRAGMA foreign_key_check').fetchall()
+              db.execute('CREATE TABLE IF NOT EXISTS rewrite_unavailable(qid TEXT PRIMARY KEY,reason TEXT NOT NULL)')
+              completion=dict(linked_total=db.execute("SELECT count(DISTINCT topic_key) FROM rewrite_pages WHERE topic_key LIKE 'Q%'").fetchone()[0],linked_remaining=db.execute("SELECT count(DISTINCT p.topic_key) FROM rewrite_pages p LEFT JOIN rewrite_facts f ON f.qid=p.topic_key LEFT JOIN rewrite_unavailable u ON u.qid=p.topic_key WHERE p.topic_key LIKE 'Q%' AND f.qid IS NULL AND u.qid IS NULL").fetchone()[0],unavailable=db.execute('SELECT count(*) FROM rewrite_unavailable').fetchone()[0],fact_rows=db.execute('SELECT count(*) FROM rewrite_facts').fetchone()[0])
+              print(json.dumps(completion))
+              with open('output/completion.json','w') as f:json.dump(completion,f,indent=2)
               for table in ('editorial_drafts','rewrite_enriched'):
                   rows=[dict(r) for r in db.execute(f'SELECT * FROM {table} ORDER BY year IS NULL,year,qid,lang')]
                   with open('output/'+table+'.json','w',encoding='utf-8') as f:json.dump(rows,f,ensure_ascii=False,indent=2)
