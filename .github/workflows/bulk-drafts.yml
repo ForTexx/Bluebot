@@ -1,7 +1,10 @@
 name: Bulk original fact drafts
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bulk-drafts.yml']
   schedule:
-    - cron: '17 * * * *'
+    - cron: '47 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
