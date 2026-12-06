@@ -16,11 +16,11 @@ jobs:
       - run: python3 tests/test_linked_data.py
       - uses: actions/download-artifact@v4
         with:
-          name: resumable-wiki
+          name: linked-editorial
           path: output
-          run-id: 47649499599
+          run-id: 47650475019
           github-token: ${{ github.token }}
-      - run: python3 bin/editorial_linked_data.py --db output/wiki.sqlite --agent 'myBlueBot/1.5 (https://mybluebot.com)' --limit 20
+      - run: python3 bin/editorial_linked_data.py --db output/wiki.sqlite --agent 'myBlueBot/1.6 (https://mybluebot.com)' --limit 30
       - name: Export review-only texts and integrity report
         run: |
           python3 - <<'PY'
