@@ -14,6 +14,7 @@ jobs:
       - run: python3 tests/test_db.py
       - run: python3 tests/test_inventory.py
       - run: python3 tests/test_editorial.py
+      - run: python3 tests/test_dump.py
       - run: python3 bin/restore_metadata.py
       - run: python3 tests/test_unified.py
       - run: cp private/config.example.php private/config.php && php bin/import.php && php bin/import.php
