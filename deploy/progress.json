@@ -7,7 +7,7 @@
   "language_tasks": 37836,
   "published": 150,
   "identity_tasks": 4686,
-  "status": "batch_finished",
-  "checked_at": "2026-12-06T21:17:51.644991+00:00",
-  "run_id": 47702703322
+  "status": "paused_external_service",
+  "checked_at": "2026-12-06T21:29:51.659778+00:00",
+  "run_id": 47704049443
 }
