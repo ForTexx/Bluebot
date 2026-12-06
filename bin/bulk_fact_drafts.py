@@ -16,44 +16,56 @@ def get_entities(ids,agent,props='labels|claims|info'):
             if delay>120:raise RuntimeError('Service requests extended backoff; stop batch')
             print('Service backoff',delay,flush=True);time.sleep(delay)
     raise RuntimeError('Service busy; stop batch without claiming completion')
-def generate(db,agent,limit,loader=get_entities,pause=2):
-    queue(db)
-    ids=[r[0] for r in db.execute("""SELECT p.topic_key FROM rewrite_pages p
-      LEFT JOIN rewrite_facts f ON f.qid=p.topic_key
-      WHERE p.topic_key LIKE 'Q%' AND f.qid IS NULL
-      GROUP BY p.topic_key ORDER BY sum(p.edition IN ('cs','sk','en','pl','de','uk')) DESC,count(*) DESC,p.topic_key LIMIT ?""",(limit,))]
-    received=0
-    for start in range(0,len(ids),20):
-        batch=ids[start:start+20]
-        items=loader(batch,agent)
-        with db:
-            for q in batch:
-                e=items.get(q,{})
-                if e.get('id')!=q or 'missing' in e:continue
-                ls=labels(e)
-                db.execute('INSERT OR IGNORE INTO rewrite_facts VALUES(?,?,?,?,?)',(q,json.dumps(ls,ensure_ascii=False),json.dumps(facts(e)),json.dumps(relations(e)),e.get('lastrevid')))
-                db.execute('INSERT OR IGNORE INTO rewrite_labels VALUES(?,?)',(q,json.dumps(ls,ensure_ascii=False)))
-                save(db,e)
-                received+=1
-        if pause:time.sleep(pause)
-    needed=set()
-    for (r,) in db.execute('SELECT relations FROM rewrite_facts'):
-        for vals in json.loads(r).values():needed.update(vals)
-    needed.difference_update(r[0] for r in db.execute('SELECT qid FROM rewrite_labels'))
-    needed=sorted(needed)[:2000]
-    for start in range(0,len(needed),50):
-        batch=needed[start:start+50]
-        items=loader(batch,agent,'labels')
-        with db:
-            for q in batch:
-                e=items.get(q,{})
-                if e.get('id')==q and 'missing' not in e:db.execute('INSERT OR IGNORE INTO rewrite_labels VALUES(?,?)',(q,json.dumps(labels(e),ensure_ascii=False)))
-        if pause:time.sleep(pause)
+def render_cached(db):
     with db:
         for q,n,y,r,v in db.execute('SELECT * FROM rewrite_facts'):
             db.executemany('INSERT OR IGNORE INTO rewrite_enriched(qid,lang,title,body,year,source_url,evidence) VALUES(?,?,?,?,?,?,?)',paragraph(db,q,json.loads(n),json.loads(y),json.loads(r),v))
     queue(db)
-    print('REAL_ENTITIES_FETCHED',received,flush=True)
+
+def generate(db,agent,limit,loader=get_entities,pause=2):
+    queue(db)
+    db.execute("CREATE TABLE IF NOT EXISTS rewrite_unavailable(qid TEXT PRIMARY KEY,reason TEXT NOT NULL)")
+    ids=[r[0] for r in db.execute("""SELECT p.topic_key FROM rewrite_pages p
+      LEFT JOIN rewrite_facts f ON f.qid=p.topic_key
+      LEFT JOIN rewrite_unavailable u ON u.qid=p.topic_key
+      WHERE p.topic_key LIKE 'Q%' AND f.qid IS NULL AND u.qid IS NULL
+      GROUP BY p.topic_key ORDER BY sum(p.edition IN ('cs','sk','en','pl','de','uk')) DESC,count(*) DESC,p.topic_key LIMIT ?""",(limit,))]
+    received=0
+    try:
+        for start in range(0,len(ids),20):
+            batch=ids[start:start+20]
+            items=loader(batch,agent)
+            for q in batch:
+                e=items.get(q,{})
+                if 'missing' in e:
+                    with db:db.execute('INSERT OR IGNORE INTO rewrite_unavailable VALUES(?,?)',(q,'explicit_missing_entity'))
+                    continue
+                if e.get('id')!=q:continue
+                ls=labels(e)
+                with db:
+                    db.execute('INSERT OR IGNORE INTO rewrite_facts VALUES(?,?,?,?,?)',(q,json.dumps(ls,ensure_ascii=False),json.dumps(facts(e)),json.dumps(relations(e)),e.get('lastrevid')))
+                    db.execute('INSERT OR IGNORE INTO rewrite_labels VALUES(?,?)',(q,json.dumps(ls,ensure_ascii=False)))
+                    save(db,e)
+                received+=1
+            if pause:time.sleep(pause)
+        needed=set()
+        for (r,) in db.execute('SELECT relations FROM rewrite_facts'):
+            for vals in json.loads(r).values():needed.update(vals)
+        needed.difference_update(r[0] for r in db.execute('SELECT qid FROM rewrite_labels'))
+        needed=sorted(needed)[:2000]
+        for start in range(0,len(needed),50):
+            batch=needed[start:start+50]
+            items=loader(batch,agent,'labels')
+            with db:
+                for q in batch:
+                    e=items.get(q,{})
+                    if e.get('id')==q and 'missing' not in e:db.execute('INSERT OR IGNORE INTO rewrite_labels VALUES(?,?)',(q,json.dumps(labels(e),ensure_ascii=False)))
+            if pause:time.sleep(pause)
+    finally:
+        render_cached(db)
+        print('REAL_ENTITIES_FETCHED',received,flush=True)
+        print('LINKED_REMAINING',db.execute("SELECT count(DISTINCT p.topic_key) FROM rewrite_pages p LEFT JOIN rewrite_facts f ON f.qid=p.topic_key LEFT JOIN rewrite_unavailable u ON u.qid=p.topic_key WHERE p.topic_key LIKE 'Q%' AND f.qid IS NULL AND u.qid IS NULL").fetchone()[0],flush=True)
+        print('EXPLICITLY_UNAVAILABLE',db.execute('SELECT count(*) FROM rewrite_unavailable').fetchone()[0],flush=True)
     return received
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--db',type=Path,required=True);p.add_argument('--agent',required=True);p.add_argument('--limit',type=int,default=300,choices=range(1,1001));a=p.parse_args()
