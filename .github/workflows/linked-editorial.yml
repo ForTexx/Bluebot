@@ -1,0 +1,42 @@
+name: Linked data editorial batch
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['.github/workflows/linked-editorial.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_linked_data.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: resumable-wiki
+          path: output
+          run-id: 47649499599
+          github-token: ${{ github.token }}
+      - run: python3 bin/editorial_linked_data.py --db output/wiki.sqlite --agent 'myBlueBot/1.5 (https://mybluebot.com)' --limit 20
+      - name: Export review-only texts and integrity report
+        run: |
+          python3 - <<'PY'
+          import sqlite3,json
+          db=sqlite3.connect('output/wiki.sqlite')
+          db.row_factory=sqlite3.Row
+          assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+          assert not db.execute('PRAGMA foreign_key_check').fetchall()
+          drafts=[dict(r) for r in db.execute('SELECT * FROM editorial_drafts ORDER BY year IS NULL,year,qid,lang')]
+          report={'candidates':db.execute('SELECT count(*) FROM wiki_candidates').fetchone()[0],'drafts':len(drafts),'entities':db.execute('SELECT count(*) FROM editorial_queue').fetchone()[0],'published':db.execute("SELECT count(*) FROM articles WHERE status='published'").fetchone()[0]}
+          print(json.dumps(report))
+          with open('output/drafts.json','w') as f:json.dump(drafts,f,ensure_ascii=False,indent=2)
+          with open('output/editorial-report.json','w') as f:json.dump(report,f,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linked-editorial
+          path: output/
