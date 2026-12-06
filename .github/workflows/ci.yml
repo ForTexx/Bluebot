@@ -16,6 +16,7 @@ jobs:
       - run: python3 tests/test_editorial.py
       - run: python3 tests/test_dump.py
       - run: python3 tests/test_catalog.py
+      - run: python3 tests/test_linked_data.py
       - run: python3 bin/restore_metadata.py
       - run: python3 tests/test_unified.py
       - run: python3 bin/catalog_index.py
@@ -29,6 +30,7 @@ jobs:
           curl -fsS http://127.0.0.1:8080/uk/clanky/earth/ | grep 'Утворення Землі'
           curl -fsS 'http://127.0.0.1:8080/cs/catalog/?edition=cs' | grep 'Katalog Wikipedie'
           curl -fsS 'http://127.0.0.1:8080/en/catalog/?edition=sk' | grep 'Wikipedia catalogue'
+          curl -fsS http://127.0.0.1:8080/cs/clanky/magna-carta/ | grep 'Magna charta'
           curl -fsS http://127.0.0.1:8080/sitemap.xml | grep '<urlset'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/cs/clanky/missing/)" = 404
       - run: pip install playwright && python -m playwright install --with-deps chromium
