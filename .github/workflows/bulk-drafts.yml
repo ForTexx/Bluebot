@@ -1,0 +1,58 @@
+name: Bulk original fact drafts
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['.github/workflows/bulk-drafts.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wiki-bulk-drafts
+  cancel-in-progress: false
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_bulk_fact_drafts.py
+      - name: Restore newest complete article coverage and editorial checkpoint
+        run: |
+          mkdir -p output prev
+          cov=$(gh run list --workflow all-articles.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          ed=$(gh run list --workflow linked-editorial.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          test -n "$cov" && test -n "$ed"
+          gh run download "$cov" -n complete-article-coverage -D output
+          gh run download "$ed" -n linked-editorial -D prev
+          PYTHONPATH=bin python3 - <<'PY'
+          import sqlite3
+          with sqlite3.connect('output/wiki.sqlite') as db:
+              db.execute("ATTACH DATABASE 'prev/wiki.sqlite' AS prev")
+              for t in ('editorial_queue','editorial_drafts'):
+                  db.execute(f'INSERT OR IGNORE INTO main.{t} SELECT * FROM prev.{t}')
+              assert db.execute('SELECT count(*) FROM editorial_drafts').fetchone()[0]>=598
+          PY
+      - name: Generate up to 1000 structured entity drafts in batches of 20
+        run: python3 bin/bulk_fact_drafts.py --db output/wiki.sqlite --agent 'myBlueBot/1.8 (https://mybluebot.com)' --limit 1000
+      - name: Verify and export actual queue state
+        if: always()
+        run: |
+          test -s output/wiki.sqlite
+          python3 bin/all_articles.py --db output/wiki.sqlite --report output/coverage.json
+          python3 - <<'PY'
+          import sqlite3,json
+          with sqlite3.connect('output/wiki.sqlite') as db:
+              db.row_factory=sqlite3.Row
+              assert not db.execute('PRAGMA foreign_key_check').fetchall()
+              for table in ('editorial_drafts','rewrite_enriched'):
+                  rows=[dict(r) for r in db.execute(f'SELECT * FROM {table} ORDER BY year IS NULL,year,qid,lang')]
+                  with open('output/'+table+'.json','w',encoding='utf-8') as f:json.dump(rows,f,ensure_ascii=False,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bulk-drafts
+          path: output/
