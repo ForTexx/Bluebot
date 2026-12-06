@@ -72,6 +72,7 @@ jobs:
           needed.difference_update(r[0] for r in db.execute('SELECT qid FROM rewrite_labels'))
           open('output/pending.txt','w').write(str(n+len(needed)))
           PY
+          printf 'batch_finished\n' > output/batch-status.txt
           if [ "$(cat output/pending.txt)" = 0 ]; then
             echo "No remaining linked entities or relationship labels; skip API calls."
           else
@@ -115,6 +116,30 @@ jobs:
         with:
           name: bulk-drafts
           path: output/
+      - name: Publish verified progress counters to Render
+        if: success() && steps.verify.outcome == 'success'
+        run: |
+          python3 - <<'PY'
+          import json,datetime,pathlib
+          c=json.load(open('output/completion.json'))
+          v=json.load(open('output/coverage.json'))
+          p=pathlib.Path('output/batch-status.txt')
+          status=p.read_text().strip() if p.exists() else 'batch_finished'
+          d={k:c[k] for k in ('fact_rows','linked_total','linked_remaining','unavailable')}
+          d.update(drafts=v['states'].get('needs_review',0),language_tasks=v['language_tasks'],published=v['published'],identity_tasks=v['states'].get('needs_identity',0),status=status,checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),run_id=int('${{ github.run_id }}'))
+          assert all(isinstance(d[k],int) and d[k]>=0 for k in ('fact_rows','linked_total','linked_remaining','unavailable','drafts','language_tasks','published','identity_tasks'))
+          assert d['fact_rows']+d['linked_remaining']+d['unavailable']==d['linked_total']
+          assert d['drafts']<=d['language_tasks']
+          pathlib.Path('deploy/progress.json').write_text(json.dumps(d,indent=2)+'\n')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/progress.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update verified encyclopedia progress counters"
+            git push origin HEAD:feature/encyclopedia-v1
+          fi
+          git push origin HEAD:render-encyclopedia-ready
       - name: Prepare sanitized Render snapshot only after available entity batches finish
         if: success()
         run: |
