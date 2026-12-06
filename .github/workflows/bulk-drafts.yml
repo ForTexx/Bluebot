@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: feature/encyclopedia-v1
-      - run: python3 tests/test_bulk_fact_drafts.py
+      - run: python3 tests/test_bulk_fact_drafts.py && python3 tests/test_cached_fact_drafts.py
       - name: Restore newest complete article coverage and editorial checkpoint
         id: restore
         run: |
@@ -62,6 +62,8 @@ jobs:
                   db.execute(f'INSERT OR IGNORE INTO main.{t} SELECT * FROM prev.{t}')
               assert db.execute('SELECT count(*) FROM editorial_drafts').fetchone()[0]>=598
           PY
+      - name: Expand multilingual drafts from already cached facts without API requests
+        run: python3 bin/cached_fact_drafts.py --db output/wiki.sqlite
       - name: Process next bounded batch without hammering the service
         run: |
           python3 - <<'PY'
@@ -77,6 +79,10 @@ jobs:
           counts={t:db.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in ('rewrite_facts','rewrite_labels','rewrite_unavailable')}
           with open('output/start-counts.json','w') as f:json.dump(counts,f)
           PY
+          if [ "${{ github.event_name }}" = push ] && [ -f output/batch-status.txt ] && grep -qx paused_external_service output/batch-status.txt; then
+            echo "Offline synthesis committed; respect prior API cooldown until scheduled retry."
+            exit 0
+          fi
           printf 'batch_finished\n' > output/batch-status.txt
           if [ "$(cat output/pending.txt)" = 0 ]; then
             echo "No remaining linked entities or relationship labels; skip API calls."
@@ -92,6 +98,9 @@ jobs:
               printf 'batch_finished\n' > output/batch-status.txt
             fi
           fi
+      - name: Expand cached facts after new API data
+        if: success()
+        run: python3 bin/cached_fact_drafts.py --db output/wiki.sqlite
       - name: Verify and export actual queue state
         if: always() && steps.restore.outcome == 'success'
         id: verify
@@ -131,7 +140,10 @@ jobs:
           p=pathlib.Path('output/batch-status.txt')
           status=p.read_text().strip() if p.exists() else 'batch_finished'
           d={k:c[k] for k in ('fact_rows','linked_total','linked_remaining','unavailable')}
-          d.update(drafts=v['states'].get('needs_review',0),language_tasks=v['language_tasks'],published=v['published'],identity_tasks=v['states'].get('needs_identity',0),status=status,checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),run_id=int('${{ github.run_id }}'))
+          import sqlite3
+          with sqlite3.connect('output/wiki.sqlite') as db:
+              fallback=db.execute("SELECT count(*) FROM rewrite_enriched WHERE json_type(evidence,'$.localization_fallback')='object' AND json_extract(evidence,'$.localization_fallback')<>'{}'").fetchone()[0]
+          d.update(localization_pending=fallback,drafts=v['states'].get('needs_review',0),language_tasks=v['language_tasks'],published=v['published'],identity_tasks=v['states'].get('needs_identity',0),status=status,checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),run_id=int('${{ github.run_id }}'))
           assert all(isinstance(d[k],int) and d[k]>=0 for k in ('fact_rows','linked_total','linked_remaining','unavailable','drafts','language_tasks','published','identity_tasks'))
           assert d['fact_rows']+d['linked_remaining']+d['unavailable']==d['linked_total']
           assert d['drafts']<=d['language_tasks']
