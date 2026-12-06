@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="60"><title>myBlueBot – průběh zpracování</title><style>
+*{box-sizing:border-box}body{margin:0;background:#071321;color:#f5f8ff;font:16px/1.6 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:40px 22px}header{color:#7cbbff;font-size:26px;font-weight:750}h1{font-size:clamp(26px,5vw,42px);line-height:1.15;margin:32px 0 12px}.muted{color:#a7bed7}section{border:1px solid #28435e;background:#102239;border-radius:12px;padding:22px;margin:18px 0}.value{font-size:36px;font-weight:750;color:#92c7ff}progress{display:block;width:100%;height:12px;accent-color:#58a6ff;margin:8px 0 16px}a{color:#a6d0ff}small{color:#b0c5de}p{margin:8px 0}.status{border-left:3px solid #7db6f8;padding-left:14px}</style></head>
+<body><main><header>myBlueBot<span style="color:white">.</span></header><h1>Encyklopedie se připravuje</h1><p class="muted">Skutečný průběh poslední ověřené dávky. Stránka se obnovuje každou minutu.</p>
+<section><strong>Získávání faktických údajů z Wikidata</strong><div class="value" id="fp">–</div><progress id="fb" max="100" value="0" aria-label="Získávání faktů"></progress><p id="fc"></p><small>Procento se vztahuje pouze k aktuálně importovaným propojeným tématům, nikoli celé Wikipedii.</small></section>
+<section><strong>Vytvořené textové návrhy v šesti jazycích</strong><div class="value" id="dp">–</div><progress id="db" max="100" value="0" aria-label="Textové návrhy"></progress><p id="dc"></p><small>Návrhy nejsou automaticky schválené články.</small></section>
+<section><strong>Další údaje</strong><p id="published"></p><p id="identity"></p><p id="remaining"></p><p id="status" class="status">Načítání posledního checkpointu…</p><p id="checked" class="muted"></p></section>
+<p>Aplikace se automaticky nasadí po vyčerpání dostupné propojené dávky, exportu a úspěšných testech. Neověřené návrhy zůstanou neveřejné.</p><p><a href="https://github.com/ForTexx/Bluebot/actions/workflows/bulk-drafts.yml">Průběh dávkování na GitHubu</a></p>
+</main><script>
+const fmt=n=>new Intl.NumberFormat('cs-CZ').format(n);const set=(id,v)=>document.getElementById(id).textContent=v;
+const percent=(n,d)=>d?100*n/d:0;
+fetch('/progress.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('missing');return r.json()}).then(d=>{
+ const f=percent(d.fact_rows,d.linked_total), p=percent(d.drafts,d.language_tasks);
+ set('fp',f.toLocaleString('cs-CZ',{maximumFractionDigits:2})+' %');document.getElementById('fb').value=f;
+ set('fc',fmt(d.fact_rows)+' / '+fmt(d.linked_total)+' entit s načtenými fakty');
+ set('dp',p.toLocaleString('cs-CZ',{maximumFractionDigits:2})+' %');document.getElementById('db').value=p;
+ set('dc',fmt(d.drafts)+' / '+fmt(d.language_tasks)+' jazykových úloh s návrhem');
+ set('published',fmt(d.published)+' publikovaných vlastních textů (samostatná kolekce)');
+ set('identity',fmt(d.identity_tasks)+' jazykových úloh bez potvrzené identity');
+ set('remaining','Zbývá '+fmt(d.linked_remaining)+' propojených entit; '+fmt(d.unavailable)+' nedostupných.');
+ set('status',d.status==='paused_external_service'?'Wikidata je dočasně přetížené. Checkpoint je uložen; další dávka naváže.':d.linked_remaining===0?'Propojená dávka vyčerpána; ověřuje se export.':'Další dávka naváže na poslední uložený checkpoint.');
+ set('checked','Poslední ověřený checkpoint: '+new Date(d.checked_at).toLocaleString('cs-CZ')+' (místní čas)');
+}).catch(()=>set('status','Údaje checkpointu nejsou momentálně dostupné. Zkuste obnovit stránku.'));
+</script></body></html>
