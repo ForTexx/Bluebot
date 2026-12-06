@@ -74,6 +74,8 @@ jobs:
               for ids in json.loads(r).values():needed.update(ids)
           needed.difference_update(r[0] for r in db.execute('SELECT qid FROM rewrite_labels'))
           open('output/pending.txt','w').write(str(n+len(needed)))
+          counts={t:db.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in ('rewrite_facts','rewrite_labels','rewrite_unavailable')}
+          with open('output/start-counts.json','w') as f:json.dump(counts,f)
           PY
           printf 'batch_finished\n' > output/batch-status.txt
           if [ "$(cat output/pending.txt)" = 0 ]; then
@@ -177,3 +179,29 @@ jobs:
           git push origin HEAD:render-encyclopedia-ready
           echo "Validated snapshot pushed to Render auto-deploy branch. Unresolved identity, translation, and editorial review states remain in the private checkpoint artifact."
           gh workflow disable bulk-drafts.yml --repo ForTexx/Bluebot
+      - name: Continue immediately after a productive batch
+        if: success() && steps.verify.outcome == 'success'
+        run: |
+          if ! grep -qx batch_finished output/batch-status.txt; then
+            echo "External service paused. Hourly schedule will retry."
+            exit 0
+          fi
+          if python3 - <<'PY'
+          import json,sqlite3
+          c=json.load(open('output/completion.json'))
+          before=json.load(open('output/start-counts.json'))
+          with sqlite3.connect('output/wiki.sqlite') as db:
+              after={t:db.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in before}
+          remaining=c['linked_remaining']+c['pending_relation_labels']
+          progressed=any(after[t]>before[t] for t in before)
+          raise SystemExit(0 if remaining>0 and progressed else 1)
+          PY
+          then
+            echo "Productive checkpoint saved; request next serial batch."
+            sleep 30
+            if ! gh workflow run bulk-drafts.yml --repo ForTexx/Bluebot --ref main; then
+              echo "::warning::Could not dispatch immediately; hourly schedule remains active."
+            fi
+          else
+            echo "No further linked work or no progress; avoid an unproductive retry loop."
+          fi
