@@ -1,0 +1,95 @@
+name: Bulk original fact drafts
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wiki-bulk-drafts
+  cancel-in-progress: false
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/encyclopedia-v1
+      - run: python3 tests/test_bulk_fact_drafts.py
+      - name: Restore newest complete article coverage and editorial checkpoint
+        run: |
+          mkdir -p output prev coverage
+          cov=$(gh run list --workflow all-articles.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          ed=$(gh run list --workflow linked-editorial.yml --branch feature/encyclopedia-v1 --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          test -n "$cov" && test -n "$ed"
+          restored=0
+          for run in $(gh run list --workflow bulk-drafts.yml --status completed --limit 12 --json databaseId --jq '.[].databaseId'); do
+            rm -f output/wiki.sqlite
+            if gh run download "$run" -n bulk-drafts -D output && PYTHONPATH=bin python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=4006"; then
+              echo "Restored valid checkpoint from run $run"
+              restored=1
+              break
+            fi
+          done
+          test "$restored" = 1
+          gh run download "$cov" -n complete-article-coverage -D coverage
+          python3 bin/merge_checkpoint.py coverage/wiki.sqlite --db output/wiki.sqlite
+          gh run download "$ed" -n linked-editorial -D prev
+          PYTHONPATH=bin python3 - <<'PY'
+          import sqlite3
+          with sqlite3.connect('output/wiki.sqlite') as db:
+              db.execute("ATTACH DATABASE 'prev/wiki.sqlite' AS prev")
+              for t in ('editorial_queue','editorial_drafts'):
+                  db.execute(f'INSERT OR IGNORE INTO main.{t} SELECT * FROM prev.{t}')
+              assert db.execute('SELECT count(*) FROM editorial_drafts').fetchone()[0]>=598
+          PY
+      - name: Process next bounded batch without hammering the service
+        run: |
+          python3 - <<'PY'
+          import json,sqlite3
+          db=sqlite3.connect('output/wiki.sqlite')
+          db.execute('CREATE TABLE IF NOT EXISTS rewrite_unavailable(qid TEXT PRIMARY KEY,reason TEXT NOT NULL)')
+          n=db.execute("SELECT count(DISTINCT p.topic_key) FROM rewrite_pages p LEFT JOIN rewrite_facts f ON f.qid=p.topic_key LEFT JOIN rewrite_unavailable u ON u.qid=p.topic_key WHERE p.topic_key LIKE 'Q%' AND f.qid IS NULL AND u.qid IS NULL").fetchone()[0]
+          needed=set()
+          for (r,) in db.execute('SELECT relations FROM rewrite_facts'):
+              for ids in json.loads(r).values():needed.update(ids)
+          needed.difference_update(r[0] for r in db.execute('SELECT qid FROM rewrite_labels'))
+          open('output/pending.txt','w').write(str(n+len(needed)))
+          PY
+          if [ "$(cat output/pending.txt)" = 0 ]; then
+            echo "No remaining linked entities or relationship labels; skip API calls."
+          else
+            python3 bin/bulk_fact_drafts.py --db output/wiki.sqlite --agent 'myBlueBot/1.8 (https://mybluebot.com)' --limit 1000
+          fi
+      - name: Verify and export actual queue state
+        if: always()
+        run: |
+          test -s output/wiki.sqlite
+          python3 bin/all_articles.py --db output/wiki.sqlite --report output/coverage.json
+          python3 - <<'PY'
+          import sqlite3,json
+          with sqlite3.connect('output/wiki.sqlite') as db:
+              db.row_factory=sqlite3.Row
+              assert not db.execute('PRAGMA foreign_key_check').fetchall()
+              db.execute('CREATE TABLE IF NOT EXISTS rewrite_unavailable(qid TEXT PRIMARY KEY,reason TEXT NOT NULL)')
+              completion=dict(linked_total=db.execute("SELECT count(DISTINCT topic_key) FROM rewrite_pages WHERE topic_key LIKE 'Q%'").fetchone()[0],linked_remaining=db.execute("SELECT count(DISTINCT p.topic_key) FROM rewrite_pages p LEFT JOIN rewrite_facts f ON f.qid=p.topic_key LEFT JOIN rewrite_unavailable u ON u.qid=p.topic_key WHERE p.topic_key LIKE 'Q%' AND f.qid IS NULL AND u.qid IS NULL").fetchone()[0],unavailable=db.execute('SELECT count(*) FROM rewrite_unavailable').fetchone()[0],fact_rows=db.execute('SELECT count(*) FROM rewrite_facts').fetchone()[0])
+              wanted=set()
+              for (rel,) in db.execute('SELECT relations FROM rewrite_facts'):
+                  for ids in json.loads(rel).values():wanted.update(ids)
+              wanted.difference_update(r[0] for r in db.execute('SELECT qid FROM rewrite_labels'))
+              completion['pending_relation_labels']=len(wanted)
+              print(json.dumps(completion))
+              with open('output/completion.json','w') as f:json.dump(completion,f,indent=2)
+              for table in ('editorial_drafts','rewrite_enriched'):
+                  rows=[dict(r) for r in db.execute(f'SELECT * FROM {table} ORDER BY year IS NULL,year,qid,lang')]
+                  with open('output/'+table+'.json','w',encoding='utf-8') as f:json.dump(rows,f,ensure_ascii=False,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bulk-drafts
+          path: output/
