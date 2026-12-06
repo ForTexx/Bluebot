@@ -3,11 +3,12 @@
   "linked_total": 5525,
   "linked_remaining": 3525,
   "unavailable": 0,
-  "drafts": 7125,
+  "localization_pending": 3904,
+  "drafts": 11043,
   "language_tasks": 37836,
   "published": 150,
   "identity_tasks": 4686,
   "status": "paused_external_service",
-  "checked_at": "2026-12-06T21:43:56.454178+00:00",
-  "run_id": 47705489802
+  "checked_at": "2026-12-06T21:52:29.599528+00:00",
+  "run_id": 47706547017
 }
