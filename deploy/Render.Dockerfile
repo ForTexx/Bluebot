@@ -6,15 +6,11 @@ WORKDIR /var/www/mybluebot
 COPY public/ public/
 COPY private/ private/
 COPY bin/ bin/
-RUN if [ -s private/render-snapshot.sqlite ] && [ -s private/render-stats.json ]; then \
+RUN set -eu; if [ -s private/render-snapshot.sqlite ] && [ -s private/render-stats.json ]; then \
     python3 -c "import sqlite3,json; d=sqlite3.connect('private/render-snapshot.sqlite'); s=json.load(open('private/render-stats.json')); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute(\"SELECT count(*) FROM articles WHERE status='published'\").fetchone()[0]==s['published_texts']; assert d.execute('SELECT count(*) FROM wiki_candidates').fetchone()[0]==s['catalogue_titles']; assert s['published_texts']>=150 and s['catalogue_titles']>=11780"; \
     cp private/config.render.php private/config.php \
     && php bin/require-sqlite.php \
-    && if [ -f private/render-snapshot.sqlite ]; then cp private/render-snapshot.sqlite private/content.sqlite; fi \
-    && php bin/import.php \
-    && python3 bin/restore_metadata.py \
-    && python3 bin/catalog_index.py \
-    && python3 bin/all_articles.py --db private/content.sqlite \
+    && cp private/render-snapshot.sqlite private/content.sqlite \
     && chown -R root:www-data private \
     && chmod 750 private && chmod 640 private/content.sqlite; \
     else \
