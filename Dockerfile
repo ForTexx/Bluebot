@@ -8,6 +8,7 @@ COPY private/ private/
 COPY bin/ bin/
 RUN cp private/config.render.php private/config.php \
     && php bin/require-sqlite.php \
+    && if [ -f private/render-snapshot.sqlite ]; then cp private/render-snapshot.sqlite private/content.sqlite; fi \
     && php bin/import.php \
     && python3 bin/restore_metadata.py \
     && python3 bin/catalog_index.py \
