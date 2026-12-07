@@ -59,3 +59,6 @@ html{overflow-wrap:break-word}img,video,canvas{max-width:100%;height:auto}.bar>*
 .article-image{margin:1.5rem 0 2rem;text-align:center}.article-image img{display:block;width:auto;max-width:100%;max-height:520px;object-fit:contain;margin:auto;border-radius:12px;border:1px solid var(--line);background:var(--panel)}.article-image figcaption{font-size:.9rem;color:var(--muted);margin:.65rem 0}
 
 .milestone-era li.major-milestone a{border-left:3px solid var(--blue)}.milestone-era li.major-milestone::before{background:#d1e8ff;box-shadow:0 0 0 3px #294c70}
+
+/* Voice reading is an explicit, initially disabled toggle. */
+.voice .voice-toggle{min-height:44px;background:var(--panel2);color:var(--text);border:1px solid #526c8d;gap:.55rem}.voice .voice-toggle.is-reading{background:#176d47;border-color:#51b784;color:#fff}.voice .voice-toggle.is-reading .voice-off-slash{display:none}.voice .voice-toggle:focus-visible{outline:2px solid #88c4ff;outline-offset:3px}.voice .voice-toggle:disabled{opacity:.55;cursor:not-allowed}
