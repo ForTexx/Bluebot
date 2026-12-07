@@ -22,10 +22,11 @@ def public_domain(info):
     return (val('LicenseShortName').lower()=='public domain' and val('Copyrighted').lower()=='false' and val('AttributionRequired').lower() in ('','false') and val('Restrictions').lower() in ('','none') and info.get('mime') in ('image/jpeg','image/png'))
 def run(db,out,limit,seconds):
     deadline=time.monotonic()+seconds
-    for topic,title in db.execute("SELECT topic,title FROM image_discovery WHERE state IN ('pending','retry') ORDER BY attempts,CASE WHEN topic LIKE 'Q%' THEN 1 ELSE 0 END,topic LIMIT ?",(limit,)).fetchall():
+    for topic,title,attempts in db.execute("SELECT topic,title,attempts FROM image_discovery WHERE state IN ('pending','retry') OR (state='no_verified_candidate' AND attempts<3) ORDER BY CASE WHEN topic LIKE 'Q%' THEN 1 ELSE 0 END,attempts,topic LIMIT ?",(limit,)).fetchall():
         if time.monotonic()>=deadline:break
         try:
-            pages=lookup(QUERIES.get(topic,'"'+title.replace('"','')+'"'))
+            queries=[QUERIES.get(topic,'"'+title.replace('"','')+'"'),title+' historical image',title+' museum archive']
+            pages=lookup(queries[min(attempts,2)])
             count=0
             for page in pages:
                 if count>=3:break
