@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  actions: read
+  actions: write
 concurrency:
   group: bluebot-all-edition-translations
   cancel-in-progress: false
@@ -67,9 +67,20 @@ jobs:
           git show origin/render-encyclopedia-ready:private/render-snapshot.sqlite > /tmp/bluebot-published.sqlite
       - name: Materialize six-language coverage
         run: python3 bin/translate_all_editions.py --db /tmp/bluebot-published.sqlite --catalogue catalogue/wiki.sqlite --out output --plan-only
+      - name: Record translation baseline
+        id: baseline
+        run: |
+          cp output/coverage.json /tmp/translation-before.json
+          python3 - <<'PY'
+          import os,json
+          s=json.load(open('/tmp/translation-before.json'))['states']
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('pending='+str(s.get('pending',0)+s.get('retry',0)+s.get('no_direct_model',0))+'\n')
+          PY
       - name: Install local translator
+        if: steps.baseline.outputs.pending != '0'
         run: python3 -m pip install argostranslate
       - name: Translate resumable batch up to 1000
+        if: steps.baseline.outputs.pending != '0'
         timeout-minutes: 18
         run: python3 bin/translate_all_editions.py --db /tmp/bluebot-published.sqlite --catalogue catalogue/wiki.sqlite --out output --limit 1000 --seconds 720
       - name: Validate SQLite checkpoint
@@ -122,3 +133,22 @@ jobs:
           git add private/translation-progress.json
           git commit -m "Update verified translation progress"
           git push origin HEAD:render-encyclopedia-ready
+      - name: Continue productive translation batches
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import json,pathlib
+          before=json.load(open('/tmp/translation-before.json'))['states']
+          after=json.load(open('output/coverage.json'))['states']
+          remaining=after.get('pending',0)+after.get('retry',0)
+          progressed=after.get('needs_review',0)>before.get('needs_review',0) or remaining<before.get('pending',0)+before.get('retry',0)
+          pathlib.Path('/tmp/translation-next').write_text('yes' if progressed and remaining else 'no')
+          print('Remaining actionable translations:',remaining,'productive batch:',progressed)
+          PY
+          day=$(date -u +%F)
+          n=$(gh run list --workflow all-edition-translations.yml --branch main --created ">=$day" --limit 100 --json databaseId --jq length)
+          if [ "$(cat /tmp/translation-next)" = yes ] && [ "$n" -lt 12 ]; then
+            gh workflow run all-edition-translations.yml --ref main
+          else
+            echo "No further productive batch or daily safety limit reached; scheduled retry remains enabled."
+          fi
