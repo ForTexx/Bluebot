@@ -9,6 +9,7 @@ COPY private/i18n.php private/privacy.php private/history-graph.php private/conf
 COPY bin/require-sqlite.php bin/
 COPY public/assets/history/ public/assets/history/
 COPY private/article-images.json private/
+COPY private/category-expansion.json private/
 RUN set -eu; \
     python3 -c "import sqlite3,json; d=sqlite3.connect('private/render-snapshot.sqlite'); s=json.load(open('private/render-stats.json')); assert s['schema_version']==2 and s['public_only'] is True; assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert not d.execute('PRAGMA foreign_key_check').fetchall(); assert d.execute(\"SELECT count(*) FROM articles WHERE status='published'\").fetchone()[0]==s['published_texts']>=156; assert d.execute('SELECT count(*) FROM topics').fetchone()[0]==s['topic_count']; assert d.execute(\"SELECT count(*) FROM sqlite_master WHERE name LIKE 'rewrite_%' OR name LIKE 'editorial_%' OR name LIKE 'wiki_%'\").fetchone()[0]==0; assert d.execute(\"SELECT count(*) FROM topics WHERE sources<>'' OR wikidata IS NOT NULL\").fetchone()[0]==0; assert d.execute(\"SELECT count(*) FROM articles WHERE status<>'published'\").fetchone()[0]==0"; \
     cp private/config.render.php private/config.php \
