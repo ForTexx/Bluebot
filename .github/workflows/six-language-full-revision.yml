@@ -31,6 +31,7 @@ jobs:
           git fetch origin render-encyclopedia-ready
           git worktree add --detach /tmp/bluebot-production origin/render-encyclopedia-ready
           python3 bin/audit_full_revision.py --source /tmp/bluebot-production/private/render-snapshot.sqlite --out output --manifest /tmp/bluebot-production/private/article-images.json --provenance /tmp/bluebot-production/private/image-provenance.json --assets /tmp/bluebot-production/public/assets/history
+          python3 tests/test_longform_sections.py
           cp output/revision-coverage.json /tmp/revision-before.json
       - name: Start local model
         timeout-minutes: 8
