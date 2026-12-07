@@ -44,6 +44,7 @@ jobs:
         run: |
           python3 -m py_compile bin/local_author_six.py
           python3 tests/test_longform_sections.py
+          python3 tests/test_saved_sections.py
           python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --plan-only
       - name: Record batch baseline
         id: baseline
@@ -52,7 +53,7 @@ jobs:
           python3 - <<'PY'
           import json,os
           s=json.load(open('/tmp/author-before.json'))['states']
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('pending='+str(s.get('pending',0)+s.get('retry',0)+s.get('needs_revision',0))+'\n')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('pending='+str(s.get('pending',0)+s.get('retry',0)+s.get('needs_revision',0)+s.get('in_progress',0))+'\n')
           PY
       - name: Start temporary local author model
         if: steps.baseline.outputs.pending != '0'
@@ -112,8 +113,8 @@ jobs:
           before=json.load(open('/tmp/author-before.json'))
           after=json.load(open('output/editorial-coverage.json'))
           b,a=before['states'],after['states']
-          remaining=a.get('pending',0)+a.get('retry',0)
-          progressed=remaining<b.get('pending',0)+b.get('retry',0) or after['longform_drafts']>before['longform_drafts']
+          remaining=a.get('pending',0)+a.get('retry',0)+a.get('in_progress',0)
+          progressed=remaining<b.get('pending',0)+b.get('retry',0)+b.get('in_progress',0) or after['longform_drafts']>before['longform_drafts'] or after.get('saved_sections',0)>before.get('saved_sections',0)
           pathlib.Path('/tmp/author-next').write_text('yes' if progressed and remaining else 'no')
           pathlib.Path('/tmp/author-translate').write_text('yes' if after['longform_drafts']>before['longform_drafts'] else 'no')
           print('Remaining actionable tasks:',remaining,'productive batch:',progressed)
