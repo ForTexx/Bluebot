@@ -1,12 +1,12 @@
 {
   "states": {
-    "needs_visual_review": 929,
-    "no_verified_candidate": 1122,
-    "pending": 3105,
-    "retry": 2,
+    "needs_visual_review": 960,
+    "no_verified_candidate": 1147,
+    "pending": 3048,
+    "retry": 3,
     "verified_existing": 4
   },
-  "candidates": 1942,
-  "run_id": 47840679050,
-  "checked_at": "2026-12-07T14:38:08.047047+00:00"
+  "candidates": 2009,
+  "run_id": 47842688644,
+  "checked_at": "2026-12-07T14:41:12.517538+00:00"
 }
