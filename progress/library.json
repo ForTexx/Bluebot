@@ -1,0 +1,18 @@
+{
+  "checked_at": "2026-12-07T13:44:48.690780+00:00",
+  "topics": 6306,
+  "language_tasks": 37836,
+  "states": {
+    "article_draft": 3,
+    "needs_evidence": 7020,
+    "needs_expansion": 30813
+  },
+  "fact_texts": 30816,
+  "saved_article_texts": 3,
+  "candidate_images": 840,
+  "topics_with_candidate": 453,
+  "articles_with_candidate": 0,
+  "articles_with_verified_image": 0,
+  "published_articles": 0,
+  "run_id": 47833868614
+}
