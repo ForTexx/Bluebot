@@ -8,7 +8,7 @@ $chartLabels=[
 'uk'=>['Історична хронологія','Переглядайте всі датовані події від виникнення Всесвіту до сьогодення. Відрізки не відповідають масштабу часу.','Усі періоди']];
 $chart=$chartLabels[$lang];
 // Editorially selected milestones, not arbitrary catalogue items.
-$milestones=['universe','solar-system','earth','life','great-oxidation','cretaceous-extinction','stone-tools','controlled-fire','homo-sapiens','agriculture','writing','athenian-democracy','silk-roads','magna-carta','jikji','gutenberg-printing','atlantic-contact','haiti-independence','periodic-table','wright-flight','penicillin','un-founded','apollo','smallpox-eradication','web'];
+$milestones=['universe','solar-system','earth','life','great-oxidation','cretaceous-extinction','stone-tools','controlled-fire','homo-sapiens','agriculture','writing','athenian-democracy','silk-roads','magna-carta','jikji','gutenberg-printing','atlantic-contact','haiti-independence','periodic-table','wright-flight','penicillin','un-founded','apollo','smallpox-eradication','web','berlin-wall-fall'];
 // Use the current paginated result set, not an unbounded query.
 // Keep every dated article in the chronological view; unknown dates are never invented.
 $history=array_values(array_filter($list,fn($event)=>isset($event['start_year'])&&is_numeric($event['start_year'])&&trim((string)$event['date_label'])!==''));
