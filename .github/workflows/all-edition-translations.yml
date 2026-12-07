@@ -1,0 +1,60 @@
+name: All Wikipedia language editions
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/all-edition-translations.yml']
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bluebot-all-edition-translations
+  cancel-in-progress: false
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: free-hosting-cloudflare
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Restore newest valid catalogue
+        run: |
+          mkdir -p catalogue output
+          restored=0
+          for run in $(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=complete-editorial&per_page=20' --jq '.artifacts[] | select(.expired==false) | .workflow_run.id' | awk '!seen[$0]++' | head -5) 47801737187; do
+            rm -rf catalogue
+            mkdir catalogue
+            if gh run download "$run" -n complete-editorial -D catalogue && python3 -c "import sqlite3; d=sqlite3.connect('catalogue/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM editions').fetchone()[0]>=300"; then
+              restored=1
+              break
+            fi
+          done
+          test "$restored" = 1
+      - name: Restore existing translation checkpoint
+        run: |
+          previous=$(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=all-edition-translation-checkpoint&per_page=20' --jq '.artifacts | map(select(.expired==false)) | .[0].workflow_run.id // empty')
+          if [ -n "$previous" ]; then
+            gh run download "$previous" -n all-edition-translation-checkpoint -D output
+          fi
+      - name: Materialize full edition coverage
+        run: python3 bin/translate_all_editions.py --db private/render-snapshot.sqlite --catalogue catalogue/wiki.sqlite --out output --plan-only
+      - name: Install local translator
+        run: python3 -m pip install argostranslate
+      - name: Translate resumable batch up to 1000
+        timeout-minutes: 18
+        run: python3 bin/translate_all_editions.py --db private/render-snapshot.sqlite --catalogue catalogue/wiki.sqlite --out output --limit 1000 --seconds 720
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: all-edition-translation-checkpoint
+          path: output/
+          if-no-files-found: error
+          retention-days: 30
