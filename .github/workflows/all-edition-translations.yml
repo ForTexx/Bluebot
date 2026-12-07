@@ -44,6 +44,8 @@ jobs:
           if [ -n "$previous" ]; then
             gh run download "$previous" -n all-edition-translation-checkpoint -D output
           fi
+      - name: Verify SQLite translation storage
+        run: python3 tests/test_translation_sqlite.py
       - name: Materialize full edition coverage
         run: python3 bin/translate_all_editions.py --db private/render-snapshot.sqlite --catalogue catalogue/wiki.sqlite --out output --plan-only
       - name: Install local translator
@@ -51,10 +53,24 @@ jobs:
       - name: Translate resumable batch up to 1000
         timeout-minutes: 18
         run: python3 bin/translate_all_editions.py --db private/render-snapshot.sqlite --catalogue catalogue/wiki.sqlite --out output --limit 1000 --seconds 720
+      - name: Validate SQLite checkpoint
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sqlite3,pathlib
+          p=pathlib.Path('output/translations.sqlite')
+          assert p.is_file()
+          with sqlite3.connect(p) as d:
+              assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+              assert d.execute('SELECT count(DISTINCT lang) FROM translations').fetchone()[0]>=300
+              print(d.execute('SELECT state,count(*) FROM translations GROUP BY state').fetchall())
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: all-edition-translation-checkpoint
-          path: output/
+          path: |
+            output/translations.sqlite
+            output/coverage.json
           if-no-files-found: error
           retention-days: 30
