@@ -5,7 +5,7 @@ on:
     paths: ['.github/workflows/assemble-article-library.yml']
   workflow_dispatch:
   workflow_run:
-    workflows: ['Bulk factual text storage', 'Six-language local editorial drafting', 'Full six-language article and image revision']
+    workflows: ['Bulk factual text storage', 'Six-language local editorial drafting', 'Full six-language article and image revision', 'Six-language SQLite translations']
     types: [completed]
     branches: [main]
   schedule:
@@ -41,9 +41,10 @@ jobs:
           restore six-language-editorial-sqlite author
           restore six-language-image-candidates images
           restore six-language-taxonomy taxonomy
+          restore all-edition-translation-checkpoint translations
       - name: Join articles, facts, categories, chronology and image candidates
         run: |
-          python3 bin/assemble_article_library.py --facts facts/factual-articles.sqlite --author author/editorial-six.sqlite --images images/images-six.sqlite --taxonomy taxonomy/taxonomy-six.sqlite --image-dir images/candidates --out library
+          python3 bin/assemble_article_library.py --facts facts/factual-articles.sqlite --author author/editorial-six.sqlite --images images/images-six.sqlite --taxonomy taxonomy/taxonomy-six.sqlite --image-dir images/candidates --translations translations/translations.sqlite --out library
       - uses: actions/upload-artifact@v4
         with:
           name: complete-article-library-sqlite
