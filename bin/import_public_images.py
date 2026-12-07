@@ -5,7 +5,7 @@ import json,io,time,urllib.request,urllib.parse,hashlib
 from pathlib import Path
 from PIL import Image,ImageOps
 ROOT=Path(__file__).resolve().parents[1]
-ITEMS={'writing':327385,'athenian-democracy':247152,'silk-roads':73207,'agriculture':248461}
+ITEMS={'writing':327385}
 def read(url,hosts,maximum):
     def validate(u):
         p=urllib.parse.urlsplit(u)
@@ -23,7 +23,7 @@ def main():
     for topic,id in ITEMS.items():
         url=f'https://collectionapi.metmuseum.org/public/collection/v1/objects/{id}'
         obj=json.loads(read(url,{'collectionapi.metmuseum.org'},2_000_000))
-        if obj.get('objectID')!=id or obj.get('isPublicDomain') is not True:raise ValueError(f'No public domain confirmation: {id}')
+        if obj.get('objectID')!=id or obj.get('isPublicDomain') is not True or 'cuneiform' not in obj.get('title','').lower():raise ValueError(f'No public domain confirmation: {id}')
         image=obj.get('primaryImageSmall') or obj.get('primaryImage')
         data=read(image,{'images.metmuseum.org','collectionapi.metmuseum.org'},15_000_000)
         with Image.open(io.BytesIO(data)) as original:
