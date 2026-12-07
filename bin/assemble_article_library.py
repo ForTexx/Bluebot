@@ -9,6 +9,7 @@ def attach(d,name,p):
 def main():
     p=argparse.ArgumentParser()
     for name in ('facts','author','images','taxonomy','out'):p.add_argument('--'+name,required=True,type=Path)
+    p.add_argument('--translations',type=Path)
     p.add_argument('--image-dir',required=True,type=Path)
     a=p.parse_args()
     a.out.mkdir(parents=True,exist_ok=True)
@@ -16,6 +17,7 @@ def main():
     if target.exists():raise ValueError('Refusing to overwrite existing database')
     with sqlite3.connect(target,uri=True) as d:
         for name in ('facts','author','images','taxonomy'):attach(d,name,getattr(a,name))
+        if a.translations:attach(d,'translated',a.translations)
         d.executescript("""
         CREATE TABLE topics(topic TEXT PRIMARY KEY,year INTEGER,period TEXT NOT NULL,category TEXT NOT NULL,date_state TEXT NOT NULL,category_state TEXT NOT NULL,image_state TEXT NOT NULL);
         CREATE TABLE articles(topic TEXT NOT NULL REFERENCES topics(topic),lang TEXT NOT NULL CHECK(lang IN ('cs','sk','en','de','pl','uk')),title TEXT,body TEXT,fact_body TEXT,evidence TEXT,source_url TEXT,word_count INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL,PRIMARY KEY(topic,lang));
@@ -35,6 +37,13 @@ def main():
             for topic,lang,title,body in d.execute("SELECT a.topic_key,a.lang,a.title,a.body FROM author.longform_articles a JOIN author.fact_inputs f ON f.topic_key=a.topic_key AND f.lang=a.lang JOIN facts.fact_articles current ON current.topic=a.topic_key AND current.lang=a.lang AND current.body=f.body AND current.evidence=f.evidence WHERE json_valid(a.evidence_json) AND json_extract(a.evidence_json,'$.source_hash')=f.source_hash").fetchall():
                 if len(body.split())>=1000 and body.count('## ')>=3:
                     d.execute("UPDATE articles SET title=?,body=?,word_count=?,state='ready_for_review' WHERE topic=? AND lang=?",(title,body,len(body.split()),topic,lang))
+            if a.translations:
+                for topic,lang,title,body,original_title,original_body,original_date,digest in d.execute("""SELECT t.topic,t.lang,t.title,t.body,s.title,s.body,s.date_label,t.source_sha256 FROM translated.translations t JOIN translated.translation_sources s USING(topic) WHERE t.state='needs_review' AND t.lang<>'en' AND t.source_sha256=s.sha256 AND t.title IS NOT NULL AND t.body IS NOT NULL""").fetchall():
+                    original=d.execute("SELECT title,body,state FROM articles WHERE topic=? AND lang='en'",(topic,)).fetchone()
+                    if not original or original[2]!='ready_for_review' or original[:2]!=(original_title,original_body):continue
+                    if hashlib.sha256((original_title+'\n'+original_body+'\n'+original_date).encode()).hexdigest()!=digest:continue
+                    if len(body.split())<600 or body.count('## ')<3:continue
+                    d.execute("UPDATE articles SET title=?,body=?,word_count=?,state='translation_needs_review' WHERE topic=? AND lang=? AND state<>'ready_for_review'",(title,body,len(body.split()),topic,lang))
             for row in d.execute("SELECT topic,file_title,source_url,rights,local_file,sha256,review_state FROM images.image_candidates WHERE rights='Public domain'").fetchall():
                 topic,title,url,rights,filename,digest,state=row
                 file=a.image_dir/filename
@@ -49,7 +58,7 @@ def main():
         assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
         assert not d.execute('PRAGMA foreign_key_check').fetchall()
         counts=dict(d.execute('SELECT state,count(*) FROM articles GROUP BY state'))
-        report={'checked_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'topics':d.execute('SELECT count(*) FROM topics').fetchone()[0],'language_tasks':sum(counts.values()),'states':counts,'fact_texts':d.execute('SELECT count(*) FROM articles WHERE fact_body IS NOT NULL').fetchone()[0],'saved_article_texts':d.execute('SELECT count(*) FROM articles WHERE body IS NOT NULL').fetchone()[0],'candidate_images':d.execute('SELECT count(*) FROM image_candidates').fetchone()[0],'topics_with_candidate':d.execute('SELECT count(DISTINCT topic) FROM image_candidates').fetchone()[0],'articles_with_candidate':d.execute('SELECT count(*) FROM articles a WHERE a.body IS NOT NULL AND EXISTS(SELECT 1 FROM image_candidates i WHERE i.topic=a.topic)').fetchone()[0],'articles_with_verified_image':0,'published_articles':0}
+        report={'checked_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'topics':d.execute('SELECT count(*) FROM topics').fetchone()[0],'language_tasks':sum(counts.values()),'states':counts,'fact_texts':d.execute('SELECT count(*) FROM articles WHERE fact_body IS NOT NULL').fetchone()[0],'saved_article_texts':d.execute('SELECT count(*) FROM articles WHERE body IS NOT NULL').fetchone()[0],'candidate_images':d.execute('SELECT count(*) FROM image_candidates').fetchone()[0],'topics_with_candidate':d.execute('SELECT count(DISTINCT topic) FROM image_candidates').fetchone()[0],'articles_with_candidate':d.execute('SELECT count(*) FROM articles a WHERE a.body IS NOT NULL AND EXISTS(SELECT 1 FROM image_candidates i WHERE i.topic=a.topic)').fetchone()[0],'six_language_draft_topics':d.execute("SELECT count(*) FROM (SELECT topic FROM articles WHERE state IN ('ready_for_review','translation_needs_review') GROUP BY topic HAVING count(*)=6)").fetchone()[0],'articles_with_verified_image':0,'published_articles':0}
         (a.out/'library-progress.json').write_text(json.dumps(report,indent=2)+'\n')
         print('ARTICLE_LIBRARY',json.dumps(report))
 if __name__=='__main__':main()
