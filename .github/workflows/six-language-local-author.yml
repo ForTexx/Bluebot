@@ -1,0 +1,78 @@
+name: Six-language local editorial drafting
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/six-language-local-author.yml']
+  schedule:
+    - cron: '41 1,7,13,19 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bluebot-six-language-author
+  cancel-in-progress: false
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OLLAMA_HOST: 127.0.0.1:11434
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: free-hosting-cloudflare
+      - name: Restore factual and editorial checkpoints
+        run: |
+          mkdir -p catalogue output
+          restored=0
+          for run in $(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=complete-editorial&per_page=20' --jq '.artifacts[] | select(.expired==false) | .workflow_run.id' | awk '!seen[$0]++' | head -5) 47801737187; do
+            rm -rf catalogue
+            mkdir catalogue
+            if gh run download "$run" -n complete-editorial -D catalogue && python3 -c "import sqlite3; d=sqlite3.connect('catalogue/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=30816"; then
+              restored=1
+              break
+            fi
+          done
+          test "$restored" = 1
+          previous=$(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=six-language-editorial-sqlite&per_page=20' --jq '.artifacts | map(select(.expired==false)) | .[0].workflow_run.id // empty')
+          if [ -n "$previous" ]; then
+            gh run download "$previous" -n six-language-editorial-sqlite -D output
+          fi
+      - name: Build all six-language editorial work queues
+        run: |
+          python3 -m py_compile bin/local_author_six.py
+          python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --plan-only
+      - name: Start temporary local author model
+        timeout-minutes: 8
+        run: |
+          curl -fsSL --retry 2 https://ollama.com/install.sh -o /tmp/install-ollama.sh
+          sh /tmp/install-ollama.sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/tags && break; sleep 1; done
+          ollama pull qwen2.5:3b
+      - name: Draft evidence-supported articles in SQLite
+        timeout-minutes: 15
+        run: python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --limit 1000 --seconds 660
+      - name: Preserve validated SQLite
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sqlite3,pathlib
+          p=pathlib.Path('output/editorial-six.sqlite')
+          assert p.exists()
+          with sqlite3.connect(p) as d:
+              assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+              assert {r[0] for r in d.execute('SELECT DISTINCT lang FROM local_author_queue')}=={'cs','sk','en','de','pl','uk'}
+              print(d.execute('SELECT state,count(*) FROM local_author_queue GROUP BY state').fetchall())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: six-language-editorial-sqlite
+          path: |
+            output/editorial-six.sqlite
+            output/editorial-coverage.json
+          retention-days: 30
+          if-no-files-found: error
