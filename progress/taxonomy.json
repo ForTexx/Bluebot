@@ -1,15 +1,53 @@
 {
-  "run_id": 47824910512,
-  "checked_at": "2026-12-07T12:54:53Z",
   "timeline": {
     "needs_date_evidence": 4299,
     "needs_date_review": 2007,
     "published_source": 26
+  },
+  "periods": {
+    "ancient": 2,
+    "contemporary": 567,
+    "cosmic": 7,
+    "early-modern": 125,
+    "industrial": 229,
+    "late-20th-century": 277,
+    "medieval": 20,
+    "postwar": 617,
+    "prehistory": 3,
+    "undated": 4299,
+    "world-wars": 186
+  },
+  "categories": {
+    "art": 4,
+    "astronomy": 592,
+    "biology": 127,
+    "chemistry": 21,
+    "cities": 25,
+    "civil": 7,
+    "computing": 3,
+    "countries": 23,
+    "culture": 3,
+    "economy": 14,
+    "film": 103,
+    "geography": 13,
+    "historical-events": 5,
+    "institutions": 7,
+    "life": 4,
+    "literature": 1,
+    "medicine": 1,
+    "people": 599,
+    "regions": 10,
+    "science": 9,
+    "space": 3,
+    "unclassified": 4752,
+    "war-and-peace": 6
   },
   "classification": {
     "needs_category_evidence": 4752,
     "needs_category_review": 1554,
     "published_source": 26
   },
-  "localized_titles": 30972
+  "localized_titles": 30972,
+  "run_id": 47827507474,
+  "checked_at": "2026-12-07T13:09:53.102087+00:00"
 }
