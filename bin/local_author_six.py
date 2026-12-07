@@ -128,12 +128,12 @@ def generate_saved(d,topic,lang,digest,title,facts,evidence,model,deadline,refer
         if valid:parts.append(saved);print('SECTION_SAVED',topic,lang,i,len(saved.split()),flush=True)
     return '\n\n'.join(parts),len(existing)==len(FOCUSES)
 
-def run(d,model,limit,seconds):
+def run(d,model,limit,seconds,shard_count=1,shard_index=0):
     deadline=time.monotonic()+seconds
     # Prefer English originals, then the remaining five languages, without repeating completed rows.
     rows=d.execute("""SELECT f.topic_key,f.lang,f.title,f.body,f.evidence,f.source_url,f.source_hash
  FROM fact_inputs f JOIN local_author_queue q USING(topic_key,lang)
- WHERE f.lang='en' AND (q.state IN ('pending','retry','in_progress') OR (q.state IN ('needs_revision','needs_evidence') AND NOT EXISTS(SELECT 1 FROM research_inputs x WHERE x.topic=f.topic_key AND x.source_hash=f.source_hash))) ORDER BY CASE q.state WHEN 'in_progress' THEN 0 WHEN 'needs_revision' THEN 1 ELSE 2 END,q.attempts,CASE f.lang WHEN 'en' THEN 0 ELSE 1 END,length(f.body) DESC,f.topic_key LIMIT ?""",(limit,)).fetchall()
+ WHERE f.lang='en' AND (CAST(substr(f.topic_key,2) AS INTEGER) % ?)=? AND (q.state IN ('pending','retry','in_progress') OR (q.state IN ('needs_revision','needs_evidence') AND NOT EXISTS(SELECT 1 FROM research_inputs x WHERE x.topic=f.topic_key AND x.source_hash=f.source_hash))) ORDER BY CASE q.state WHEN 'in_progress' THEN 0 WHEN 'needs_revision' THEN 1 ELSE 2 END,q.attempts,CASE f.lang WHEN 'en' THEN 0 ELSE 1 END,length(f.body) DESC,f.topic_key LIMIT ?""",(shard_count,shard_index,limit)).fetchall()
     for topic,lang,title,facts,evidence,url,digest in rows:
         if time.monotonic()>=deadline:break
         try:
@@ -155,13 +155,13 @@ def run(d,model,limit,seconds):
             print('LOCAL_AUTHOR_PAUSE',type(e).__name__,flush=True);break
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--catalogue',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--model',default='qwen2.5:3b');p.add_argument('--limit',type=int,default=1000);p.add_argument('--seconds',type=int,default=600);p.add_argument('--plan-only',action='store_true');a=p.parse_args()
-    if not 1<=a.limit<=1000 or not 1<=a.seconds<=1800:raise ValueError('Invalid batch')
+    p=argparse.ArgumentParser();p.add_argument('--catalogue',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--model',default='qwen2.5:3b');p.add_argument('--limit',type=int,default=1000);p.add_argument('--seconds',type=int,default=600);p.add_argument('--plan-only',action='store_true');p.add_argument('--shard-count',type=int,default=1);p.add_argument('--shard-index',type=int,default=0);a=p.parse_args()
+    if not 1<=a.limit<=1000 or not 1<=a.seconds<=1800 or not 1<=a.shard_count<=8 or not 0<=a.shard_index<a.shard_count:raise ValueError('Invalid batch')
     a.out.mkdir(parents=True,exist_ok=True)
     with open_db(a.out/'editorial-six.sqlite') as d:
         prepare(d,a.catalogue)
         try:
-            if not a.plan_only:run(d,a.model,a.limit,a.seconds)
+            if not a.plan_only:run(d,a.model,a.limit,a.seconds,a.shard_count,a.shard_index)
         finally:
             assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
             report={'language_tasks':d.execute('SELECT count(*) FROM local_author_queue').fetchone()[0],'states':dict(d.execute('SELECT state,count(*) FROM local_author_queue GROUP BY state')),'longform_drafts':d.execute('SELECT count(*) FROM longform_articles').fetchone()[0],'languages':list(LANGS),'fact_texts':d.execute("SELECT count(*) FROM fact_inputs WHERE length(trim(body))>0").fetchone()[0],'saved_sections':d.execute("SELECT count(*) FROM article_sections WHERE word_count>0").fetchone()[0],'partial_articles':d.execute("SELECT count(*) FROM (SELECT DISTINCT topic,lang FROM article_sections WHERE word_count>0)").fetchone()[0],'saved_words':d.execute("SELECT coalesce(sum(word_count),0) FROM article_sections").fetchone()[0]}
