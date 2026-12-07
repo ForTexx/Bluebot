@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths: ['.github/workflows/assemble-article-library.yml']
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Bulk factual text storage', 'Six-language local editorial drafting', 'Full six-language article and image revision']
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '12 * * * *'
 permissions:
@@ -14,6 +18,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   assemble:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
