@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/six-language-local-author.yml']
   schedule:
-    - cron: '41 1,7,13,19 * * *'
+    - cron: '11,41 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -131,8 +131,8 @@ jobs:
             n=$(gh run list --workflow all-edition-translations.yml --branch main --created ">=$day" --limit 100 --json databaseId --jq length)
             if [ "$n" -lt 12 ]; then gh workflow run all-edition-translations.yml --ref main; fi
           fi
-          n=$(gh run list --workflow six-language-local-author.yml --branch main --created ">=$day" --limit 100 --json databaseId --jq length)
-          if [ "$(cat /tmp/author-next)" = yes ] && [ "$n" -lt 12 ]; then
+          n=$(gh run list --workflow six-language-local-author.yml --branch main --created ">=$day" --limit 100 --json conclusion --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")] | length')
+          if [ "$(cat /tmp/author-next)" = yes ] && [ "$n" -lt 48 ]; then
             gh workflow run six-language-local-author.yml --ref main
           else
             echo "No further productive batch or daily safety limit reached; scheduled retry remains enabled."
