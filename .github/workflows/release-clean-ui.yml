@@ -11,6 +11,7 @@ on:
       - 'private/image-candidates.json'
       - 'bin/apply_reading_editions.py'
       - 'bin/import_public_images.py'
+      - 'bin/sync_categories.py'
   workflow_dispatch:
 permissions:
   contents: write
@@ -51,6 +52,8 @@ jobs:
             ${{ runner.temp }}/mybluebot-checkpoint/completion-status.txt
             ${{ runner.temp }}/mybluebot-checkpoint/editorial-batches/
           if-no-files-found: error
+      - name: Register approved categories automatically
+        run: python3 bin/sync_categories.py --db private/render-snapshot.sqlite --registry private/category-expansion.json --additions private/timeline-additions.json
       - name: Validate curated topic-specific public-domain images
         run: |
           python3 -m pip install Pillow
@@ -114,7 +117,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f private/render-snapshot.sqlite private/render-stats.json private/article-images.json private/image-provenance.json public/assets/history/
+          git add -f private/category-expansion.json private/render-snapshot.sqlite private/render-stats.json private/article-images.json private/image-provenance.json public/assets/history/
           if ! git diff --cached --quiet; then
             git commit -m "Consolidate all editorial checkpoints into validated public snapshot"
           fi
