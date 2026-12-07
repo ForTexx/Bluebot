@@ -1,0 +1,78 @@
+name: Bulk factual text storage
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bulk-factual-sqlite.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: bluebot-factual-storage
+  cancel-in-progress: false
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore factual collection
+        run: |
+          mkdir -p catalogue output
+          restored=0
+          for run in $(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=complete-editorial&per_page=20' --jq '.artifacts[] | select(.expired==false) | .workflow_run.id' | awk '!seen[$0]++' | head -5) 47801737187; do
+            rm -rf catalogue
+            mkdir catalogue
+            if gh run download "$run" -n complete-editorial -D catalogue && python3 -c "import sqlite3; d=sqlite3.connect('catalogue/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=30816"; then
+              restored=1
+              break
+            fi
+          done
+          test "$restored" = 1
+      - name: Store every available factual text in SQLite
+        run: |
+          python3 - <<'PY'
+          import sqlite3,json,datetime,os,pathlib
+          langs=('cs','sk','en','de','pl','uk')
+          with sqlite3.connect('output/factual-articles.sqlite') as d:
+              d.executescript("""
+              CREATE TABLE fact_articles(topic TEXT NOT NULL,lang TEXT NOT NULL CHECK(lang IN ('cs','sk','en','de','pl','uk')),title TEXT NOT NULL,body TEXT NOT NULL,year INTEGER,source_url TEXT NOT NULL,evidence TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'needs_review',PRIMARY KEY(topic,lang));
+              CREATE INDEX fact_articles_language ON fact_articles(lang,title);
+              CREATE INDEX fact_articles_year ON fact_articles(year);
+              CREATE TABLE work_queue(topic TEXT NOT NULL,lang TEXT NOT NULL,state TEXT NOT NULL,PRIMARY KEY(topic,lang));
+              """)
+              d.execute("ATTACH DATABASE 'catalogue/wiki.sqlite' AS src")
+              with d:
+                  d.execute("""INSERT INTO fact_articles(topic,lang,title,body,year,source_url,evidence) SELECT qid,lang,title,body,year,source_url,evidence FROM src.rewrite_enriched WHERE lang IN ('cs','sk','en','de','pl','uk') AND length(trim(title))>0 AND length(trim(body))>0 AND json_valid(evidence) AND source_url LIKE 'https://www.wikidata.org/wiki/Q%'""")
+                  d.execute("""INSERT INTO work_queue SELECT topic_key,lang,CASE WHEN EXISTS(SELECT 1 FROM fact_articles f WHERE f.topic=topic_key AND f.lang=t.lang) THEN 'fact_text_saved' ELSE 'needs_evidence' END FROM src.rewrite_tasks t WHERE lang IN ('cs','sk','en','de','pl','uk')""")
+              d.execute('DETACH DATABASE src')
+              assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+              counts=dict(d.execute('SELECT lang,count(*) FROM fact_articles GROUP BY lang'))
+              assert set(counts)==set(langs)
+              report={'run_id':int(os.environ['GITHUB_RUN_ID']),'checked_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'fact_texts':sum(counts.values()),'language_tasks':d.execute('SELECT count(*) FROM work_queue').fetchone()[0],'topics_with_facts':d.execute('SELECT count(DISTINCT topic) FROM fact_articles').fetchone()[0],'languages':counts,'states':dict(d.execute('SELECT state,count(*) FROM work_queue GROUP BY state')),'status':'needs_review','published_articles':0}
+              pathlib.Path('output/factual-storage.json').write_text(json.dumps(report,indent=2)+'\n')
+              print('FACT_SQLITE',json.dumps(report))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: factual-articles-sqlite
+          path: output/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Update verified factual storage statistics
+        run: |
+          content=$(base64 -w0 output/factual-storage.json)
+          for attempt in 1 2 3; do
+            sha=$(gh api 'repos/ForTexx/Bluebot/contents/progress/factual-storage.json?ref=main' --jq .sha 2>/dev/null || true)
+            if [ -n "$sha" ]; then
+              gh api --method PUT repos/ForTexx/Bluebot/contents/progress/factual-storage.json -f message="Update factual SQLite storage counts" -f branch=main -f sha="$sha" -f content="$content" && exit 0
+            else
+              gh api --method PUT repos/ForTexx/Bluebot/contents/progress/factual-storage.json -f message="Record factual SQLite storage counts" -f branch=main -f content="$content" && exit 0
+            fi
+            sleep 3
+          done
+          exit 1
