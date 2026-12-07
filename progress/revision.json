@@ -1,0 +1,16 @@
+{
+  "run_id": 47824910512,
+  "checked_at": "2026-12-07T13:06:52Z",
+  "topics": 26,
+  "article_versions": 156,
+  "below_1000_words": 156,
+  "images": {
+    "needs_image": 22,
+    "verified_existing": 4
+  },
+  "revision_states": {
+    "needs_revision": 3,
+    "pending": 153
+  },
+  "revised_drafts": 0
+}

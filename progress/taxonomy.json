@@ -1,0 +1,15 @@
+{
+  "run_id": 47824910512,
+  "checked_at": "2026-12-07T12:54:53Z",
+  "timeline": {
+    "needs_date_evidence": 4299,
+    "needs_date_review": 2007,
+    "published_source": 26
+  },
+  "classification": {
+    "needs_category_evidence": 4752,
+    "needs_category_review": 1554,
+    "published_source": 26
+  },
+  "localized_titles": 30972
+}
