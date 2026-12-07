@@ -1,14 +1,14 @@
 {
-  "fact_rows": 2000,
+  "fact_rows": 3000,
   "linked_total": 5525,
-  "linked_remaining": 3525,
+  "linked_remaining": 2525,
   "unavailable": 0,
-  "localization_pending": 3904,
-  "drafts": 11043,
+  "localization_pending": 5923,
+  "drafts": 16233,
   "language_tasks": 37836,
   "published": 150,
   "identity_tasks": 4686,
-  "status": "paused_external_service",
-  "checked_at": "2026-12-06T21:53:27.409054+00:00",
-  "run_id": 47706642556
+  "status": "batch_finished",
+  "checked_at": "2026-12-07T02:57:16.295271+00:00",
+  "run_id": 47738732503
 }
