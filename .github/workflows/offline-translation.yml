@@ -1,0 +1,43 @@
+name: Offline article translation
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['.github/workflows/offline-translation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bluebot-offline-translation
+  cancel-in-progress: false
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARGOS_DEVICE_TYPE: cpu
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Restore text-only translation checkpoint
+        run: |
+          mkdir -p output/translations
+          previous=$(gh run list --workflow offline-translation.yml --status completed --limit 5 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$previous" ]; then
+            gh run download "$previous" -n offline-translations -D output/translations || true
+          fi
+      - name: Install temporary offline engine
+        run: python -m pip install 'argostranslate==1.9.6'
+      - name: Translate first article into five target languages
+        run: python bin/offline_translate.py --input private/translation-input --output output/translations --limit 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-translations
+          path: output/translations/
+          if-no-files-found: warn
+          retention-days: 90
