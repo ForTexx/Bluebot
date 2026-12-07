@@ -13,23 +13,59 @@
       "uk": "Глиняна клинописна табличка з описом храмового майна"
     }
   },
-  "berlin-wall-fall": {
-    "provider": "commons",
-    "file": "Berlin-Mauerfall-1-10-November-1989.jpg",
-    "match": "Berlin-Mauerfall-1-10-November-1989.jpg",
-    "rights": [
-      "CC0"
-    ],
-    "kind": "photograph",
-    "captions": {
-      "cs": "Berlínská zeď 10. listopadu 1989, den po otevření hranice",
-      "sk": "Berlínsky múr 10. novembra 1989, deň po otvorení hranice",
-      "en": "Berlin Wall on 10 November 1989, the day after the border opened",
-      "pl": "Mur berliński 10 listopada 1989 roku, dzień po otwarciu granicy",
-      "de": "Berliner Mauer am 10. November 1989, einen Tag nach der Grenzöffnung",
-      "uk": "Берлінський мур 10 листопада 1989 року, наступного дня після відкриття кордону"
+  "berlin-wall-fall": [
+    {
+      "provider": "commons",
+      "file": "Berlin-Mauerfall-1-10-November-1989.jpg",
+      "match": "Berlin-Mauerfall-1-10-November-1989.jpg",
+      "rights": [
+        "CC0"
+      ],
+      "kind": "photograph",
+      "captions": {
+        "cs": "Berlínská zeď 10. listopadu 1989, den po otevření hranice",
+        "sk": "Berlínsky múr 10. novembra 1989, deň po otvorení hranice",
+        "en": "Berlin Wall on 10 November 1989, the day after the border opened",
+        "pl": "Mur berliński 10 listopada 1989 roku, dzień po otwarciu granicy",
+        "de": "Berliner Mauer am 10. November 1989, einen Tag nach der Grenzöffnung",
+        "uk": "Берлінський мур 10 листопада 1989 року, наступного дня після відкриття кордону"
+      }
+    },
+    {
+      "provider": "commons",
+      "file": "Chipping off a piece of the Berlin Wall.jpg",
+      "match": "Chipping off a piece of the Berlin Wall.jpg",
+      "rights": [
+        "Public domain"
+      ],
+      "kind": "photograph",
+      "captions": {
+        "cs": "Odstraňování části Berlínské zdi v listopadu 1989",
+        "sk": "Odstraňovanie časti Berlínskeho múru v novembri 1989",
+        "en": "Chipping away part of the Berlin Wall in November 1989",
+        "pl": "Usuwanie fragmentu muru berlińskiego w listopadzie 1989 roku",
+        "de": "Abtragen eines Stücks der Berliner Mauer im November 1989",
+        "uk": "Демонтаж частини Берлінського муру в листопаді 1989 року"
+      }
+    },
+    {
+      "provider": "commons",
+      "file": "A crowd of West German citizens gathers at the newly created opening in the Berlin Wall at Potsdamer Platz.jpg",
+      "match": "A crowd of West German citizens gathers at the newly created opening in the Berlin Wall at Potsdamer Platz.jpg",
+      "rights": [
+        "Public domain"
+      ],
+      "kind": "photograph",
+      "captions": {
+        "cs": "Lidé u nového otvoru v Berlínské zdi na Potsdamer Platz, 14. listopadu 1989",
+        "sk": "Ľudia pri novom otvore v Berlínskom múre na Potsdamer Platz, 14. novembra 1989",
+        "en": "Crowd at a new opening in the Berlin Wall at Potsdamer Platz, 14 November 1989",
+        "pl": "Tłum przy nowym przejściu w murze berlińskim na Potsdamer Platz, 14 listopada 1989",
+        "de": "Menschen an der neuen Öffnung der Berliner Mauer am Potsdamer Platz, 14. November 1989",
+        "uk": "Люди біля нового проходу в Берлінському мурі на Потсдамській площі, 14 листопада 1989 року"
+      }
     }
-  },
+  ],
   "cretaceous-extinction": {
     "provider": "commons",
     "file": "Chicxulub radar topography.jpg",
@@ -47,21 +83,57 @@
       "uk": "Радарна топографія півострова Юкатан зі слідами кратера Чиксулуб"
     }
   },
-  "apollo": {
-    "provider": "commons",
-    "file": "AS11-40-5903 (22078734751).jpg",
-    "match": "AS11-40-5903 (22078734751).jpg",
-    "rights": [
-      "Public domain"
-    ],
-    "kind": "photograph",
-    "captions": {
-      "cs": "Astronaut Buzz Aldrin na povrchu Měsíce při misi Apollo 11",
-      "sk": "Astronaut Buzz Aldrin na povrchu Mesiaca počas misie Apollo 11",
-      "en": "Astronaut Buzz Aldrin on the lunar surface during Apollo 11",
-      "pl": "Astronauta Buzz Aldrin na powierzchni Księżyca podczas misji Apollo 11",
-      "de": "Astronaut Buzz Aldrin während Apollo 11 auf der Mondoberfläche",
-      "uk": "Астронавт Базз Олдрін на поверхні Місяця під час місії «Аполлон-11»"
+  "apollo": [
+    {
+      "provider": "commons",
+      "file": "AS11-40-5903 (22078734751).jpg",
+      "match": "AS11-40-5903 (22078734751).jpg",
+      "rights": [
+        "Public domain"
+      ],
+      "kind": "photograph",
+      "captions": {
+        "cs": "Astronaut Buzz Aldrin na povrchu Měsíce při misi Apollo 11",
+        "sk": "Astronaut Buzz Aldrin na povrchu Mesiaca počas misie Apollo 11",
+        "en": "Astronaut Buzz Aldrin on the lunar surface during Apollo 11",
+        "pl": "Astronauta Buzz Aldrin na powierzchni Księżyca podczas misji Apollo 11",
+        "de": "Astronaut Buzz Aldrin während Apollo 11 auf der Mondoberfläche",
+        "uk": "Астронавт Базз Олдрін на поверхні Місяця під час місії «Аполлон-11»"
+      }
+    },
+    {
+      "provider": "commons",
+      "file": "Aldrin Apollo 11.jpg",
+      "match": "Aldrin Apollo 11.jpg",
+      "rights": [
+        "Public domain"
+      ],
+      "kind": "photograph",
+      "captions": {
+        "cs": "Astronaut Buzz Aldrin na povrchu Měsíce při misi Apollo 11",
+        "sk": "Astronaut Buzz Aldrin na povrchu Mesiaca počas misie Apollo 11",
+        "en": "Astronaut Buzz Aldrin on the lunar surface during Apollo 11",
+        "pl": "Astronauta Buzz Aldrin na powierzchni Księżyca podczas misji Apollo 11",
+        "de": "Astronaut Buzz Aldrin während Apollo 11 auf der Mondoberfläche",
+        "uk": "Астронавт Базз Олдрін на поверхні Місяця під час місії «Аполлон-11»"
+      }
+    },
+    {
+      "provider": "commons",
+      "file": "A Man on the Moon, AS11-40-5903.jpg",
+      "match": "A Man on the Moon, AS11-40-5903.jpg",
+      "rights": [
+        "Public domain"
+      ],
+      "kind": "photograph",
+      "captions": {
+        "cs": "Astronaut Buzz Aldrin na povrchu Měsíce při misi Apollo 11",
+        "sk": "Astronaut Buzz Aldrin na povrchu Mesiaca počas misie Apollo 11",
+        "en": "Astronaut Buzz Aldrin on the lunar surface during Apollo 11",
+        "pl": "Astronauta Buzz Aldrin na powierzchni Księżyca podczas misji Apollo 11",
+        "de": "Astronaut Buzz Aldrin während Apollo 11 auf der Mondoberfläche",
+        "uk": "Астронавт Базз Олдрін на поверхні Місяця під час місії «Аполлон-11»"
+      }
     }
-  }
+  ]
 }
