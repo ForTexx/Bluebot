@@ -1,0 +1,118 @@
+{
+  "geology": {
+    "labels": {
+      "cs": "Geologie",
+      "sk": "Geológia",
+      "en": "Geology",
+      "pl": "Geologia",
+      "de": "Geologie",
+      "uk": "Геологія"
+    },
+    "topics": [
+      "earth",
+      "great-oxidation"
+    ]
+  },
+  "paleontology": {
+    "labels": {
+      "cs": "Paleontologie",
+      "sk": "Paleontológia",
+      "en": "Paleontology",
+      "pl": "Paleontologia",
+      "de": "Paläontologie",
+      "uk": "Палеонтологія"
+    },
+    "topics": [
+      "cretaceous-extinction"
+    ]
+  },
+  "anthropology": {
+    "labels": {
+      "cs": "Člověk a pravěk",
+      "sk": "Človek a pravek",
+      "en": "Human origins",
+      "pl": "Pochodzenie człowieka",
+      "de": "Menschheitsgeschichte",
+      "uk": "Походження людини"
+    },
+    "topics": [
+      "homo-sapiens",
+      "stone-tools",
+      "controlled-fire"
+    ]
+  },
+  "agriculture": {
+    "labels": {
+      "cs": "Zemědělství",
+      "sk": "Poľnohospodárstvo",
+      "en": "Agriculture",
+      "pl": "Rolnictwo",
+      "de": "Landwirtschaft",
+      "uk": "Сільське господарство"
+    },
+    "topics": [
+      "agriculture"
+    ]
+  },
+  "politics": {
+    "labels": {
+      "cs": "Politika a společnost",
+      "sk": "Politika a spoločnosť",
+      "en": "Politics and society",
+      "pl": "Polityka i społeczeństwo",
+      "de": "Politik und Gesellschaft",
+      "uk": "Політика й суспільство"
+    },
+    "topics": [
+      "athenian-democracy",
+      "magna-carta",
+      "un-founded",
+      "haiti-independence",
+      "berlin-wall-fall"
+    ]
+  },
+  "medicine": {
+    "labels": {
+      "cs": "Medicína",
+      "sk": "Medicína",
+      "en": "Medicine",
+      "pl": "Medycyna",
+      "de": "Medizin",
+      "uk": "Медицина"
+    },
+    "topics": [
+      "penicillin",
+      "smallpox-eradication"
+    ]
+  },
+  "technology": {
+    "labels": {
+      "cs": "Technika a doprava",
+      "sk": "Technika a doprava",
+      "en": "Technology and transport",
+      "pl": "Technika i transport",
+      "de": "Technik und Verkehr",
+      "uk": "Технології й транспорт"
+    },
+    "topics": [
+      "gutenberg-printing",
+      "wright-flight",
+      "web",
+      "apollo"
+    ]
+  },
+  "geography": {
+    "labels": {
+      "cs": "Geografie a cestování",
+      "sk": "Geografia a cestovanie",
+      "en": "Geography and travel",
+      "pl": "Geografia i podróże",
+      "de": "Geografie und Reisen",
+      "uk": "Географія й подорожі"
+    },
+    "topics": [
+      "silk-roads",
+      "atlantic-contact"
+    ]
+  }
+}
