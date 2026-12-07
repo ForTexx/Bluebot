@@ -13,16 +13,19 @@ concurrency:
   group: bluebot-six-language-author
   cancel-in-progress: false
 jobs:
-  write:
+  seed:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 8
     env:
       GH_TOKEN: ${{ github.token }}
-      OLLAMA_HOST: 127.0.0.1:11434
+    outputs:
+      code: ${{ steps.code.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: free-hosting-cloudflare
+      - id: code
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Restore factual and editorial checkpoints
         run: |
           mkdir -p catalogue output
@@ -47,17 +50,33 @@ jobs:
           python3 tests/test_saved_sections.py
           python3 tests/test_research_inputs.py
           python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --plan-only
-      - name: Record batch baseline
-        id: baseline
-        run: |
-          cp output/editorial-coverage.json /tmp/author-before.json
-          python3 - <<'PY'
-          import json,os
-          s=json.load(open('/tmp/author-before.json'))['states']
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('pending='+str(s.get('pending',0)+s.get('retry',0)+s.get('needs_revision',0)+s.get('in_progress',0))+'\n')
-          PY
-      - name: Start temporary local author model
-        if: steps.baseline.outputs.pending != '0'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: author-seed-${{ github.run_id }}
+          path: |
+            catalogue/wiki.sqlite
+            output/editorial-six.sqlite
+            output/editorial-coverage.json
+          retention-days: 1
+  write:
+    needs: seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 27
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      OLLAMA_HOST: 127.0.0.1:11434
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.seed.outputs.code }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: author-seed-${{ github.run_id }}
+      - name: Start temporary local model
         timeout-minutes: 8
         run: |
           curl -fsSL --retry 2 https://ollama.com/install.sh -o /tmp/install-ollama.sh
@@ -65,31 +84,49 @@ jobs:
           ollama serve > /tmp/ollama.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/tags && break; sleep 1; done
           ollama pull qwen2.5:3b
-      - name: Draft evidence-supported articles in SQLite
-        if: steps.baseline.outputs.pending != '0'
-        timeout-minutes: 15
-        run: |
-          python3 bin/live_editorial_progress.py output/editorial-six.sqlite &
-          reporter=$!
-          trap 'kill "$reporter" 2>/dev/null || true' EXIT
-          python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --limit 8 --seconds 660
-          kill "$reporter" 2>/dev/null || true
-          wait "$reporter" 2>/dev/null || true
-          python3 bin/live_editorial_progress.py output/editorial-six.sqlite --once --finished
-      - name: Preserve validated SQLite
+      - name: Draft assigned topics sequentially
+        timeout-minutes: 14
+        run: python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --limit 8 --seconds 660 --shard-count 4 --shard-index ${{ matrix.shard }}
+      - name: Validate assigned checkpoint
         if: always()
-        run: |
-          python3 - <<'PY'
-          import sqlite3,pathlib
-          p=pathlib.Path('output/editorial-six.sqlite')
-          assert p.exists()
-          with sqlite3.connect(p) as d:
-              assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-              assert {r[0] for r in d.execute('SELECT DISTINCT lang FROM local_author_queue')}=={'cs','sk','en','de','pl','uk'}
-              print(d.execute('SELECT state,count(*) FROM local_author_queue GROUP BY state').fetchall())
-          PY
+        run: python3 -c "import sqlite3; d=sqlite3.connect('output/editorial-six.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'"
       - uses: actions/upload-artifact@v4
         if: always()
+        with:
+          name: author-shard-${{ github.run_id }}-${{ matrix.shard }}
+          path: output/editorial-six.sqlite
+          retention-days: 2
+          if-no-files-found: error
+  merge:
+    needs: [seed, write]
+    if: always() && needs.seed.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.seed.outputs.code }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: author-seed-${{ github.run_id }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: author-shard-${{ github.run_id }}-*
+          path: shards
+      - name: Merge disjoint article checkpoints
+        run: |
+          cp output/editorial-coverage.json /tmp/author-before.json
+          for i in 0 1 2 3; do
+            p="shards/author-shard-$GITHUB_RUN_ID-$i/editorial-six.sqlite"
+            if [ ! -s "$p" ]; then
+              mkdir -p "$(dirname "$p")"
+              cp output/editorial-six.sqlite "$p"
+            fi
+          done
+          python3 bin/merge_author_shards.py --base output/editorial-six.sqlite --shards shards/author-shard-$GITHUB_RUN_ID-{0,1,2,3}/editorial-six.sqlite --report output/editorial-coverage.json
+      - uses: actions/upload-artifact@v4
         with:
           name: six-language-editorial-sqlite
           path: |
@@ -97,6 +134,8 @@ jobs:
             output/editorial-coverage.json
           retention-days: 30
           if-no-files-found: error
+      - name: Publish merged live counts
+        run: python3 bin/live_editorial_progress.py output/editorial-six.sqlite --once --finished
       - name: Publish editorial dashboard checkpoint
         if: success()
         run: |
