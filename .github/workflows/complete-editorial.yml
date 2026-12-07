@@ -79,15 +79,6 @@ jobs:
       - name: Recover missing topic identities and facts
         if: steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
         run: python3 bin/complete_remaining.py --db output/wiki.sqlite --agent 'myBlueBot/2.0 (https://mybluebot.com)'
-      - name: Draft articles with Groq Free
-        if: steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
-        timeout-minutes: 3
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GROQ_FREE_CONFIRMED: ${{ vars.GROQ_FREE_CONFIRMED }}
-        run: |
-          python3 tests/test_groq_editorial.py
-          python3 bin/groq_editorial.py --db output/wiki.sqlite --limit 1
       - name: Verify and preserve current work
         if: always() && steps.restore.outcome == 'success' && steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
         run: |
@@ -100,6 +91,9 @@ jobs:
           name: complete-editorial
           path: output/
           if-no-files-found: error
+      - name: Synchronize newly recovered facts into six-language SQLite
+        if: success() && steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
+        run: gh workflow run bulk-factual-sqlite.yml --ref main
       - name: Continue only when useful work was completed
         if: success() && steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
         run: |
