@@ -4,7 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 libsqli
     && a2enmod rewrite headers
 WORKDIR /var/www/mybluebot
 COPY public/index.php public/translation-progress.php public/.htaccess public/
-COPY public/assets/style.css public/assets/voice.js public/assets/privacy.js public/assets/suggest.js public/assets/
+COPY public/assets/style.css public/assets/voice.js public/assets/progress-live.js public/assets/privacy.js public/assets/suggest.js public/assets/
 COPY private/i18n.php private/privacy.php private/history-graph.php private/config.render.php private/render-snapshot.sqlite private/render-stats.json private/
 COPY bin/require-sqlite.php bin/
 COPY public/assets/history/ public/assets/history/

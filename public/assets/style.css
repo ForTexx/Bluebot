@@ -62,3 +62,5 @@ html{overflow-wrap:break-word}img,video,canvas{max-width:100%;height:auto}.bar>*
 
 /* Voice reading is an explicit, initially disabled toggle. */
 .voice .voice-toggle{min-height:44px;background:var(--panel2);color:var(--text);border:1px solid #526c8d;gap:.55rem}.voice .voice-toggle.is-reading{background:#176d47;border-color:#51b784;color:#fff}.voice .voice-toggle.is-reading .voice-off-slash{display:none}.voice .voice-toggle:focus-visible{outline:2px solid #88c4ff;outline-offset:3px}.voice .voice-toggle:disabled{opacity:.55;cursor:not-allowed}
+
+.progress-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px;margin:1.5rem 0}.progress-item{background:var(--panel2);border:1px solid #526c8d;border-radius:12px;padding:1.25rem}.progress-item h2{font-size:1rem;margin:0 0 .75rem}.metric-percent{font-size:2rem;font-variant-numeric:tabular-nums}.progress-item progress{width:100%;height:12px;accent-color:#51b784;display:block;margin:.75rem 0}.metric-count,.metric-time{overflow-wrap:anywhere}.metric-time{font-size:.85rem}
