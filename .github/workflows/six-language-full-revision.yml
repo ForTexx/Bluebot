@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/six-language-full-revision.yml']
   schedule:
-    - cron: '49 2,8,14,20 * * *'
+    - cron: '19,49 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -80,8 +80,8 @@ jobs:
           remaining=a.get('pending',0)+a.get('retry',0)+a.get('in_progress',0)
           pathlib.Path('/tmp/next').write_text('yes' if remaining>0 and (remaining<old or after.get('saved_sections',0)>before.get('saved_sections',0)) else 'no')
           PY
-          n=$(gh run list --workflow six-language-full-revision.yml --branch main --created ">=$(date -u +%F)" --limit 100 --json databaseId --jq length)
-          if [ "$(cat /tmp/next)" = yes ] && [ "$n" -lt 12 ]; then gh workflow run six-language-full-revision.yml --ref main; fi
+          n=$(gh run list --workflow six-language-full-revision.yml --branch main --created ">=$(date -u +%F)" --limit 100 --json conclusion --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")] | length')
+          if [ "$(cat /tmp/next)" = yes ] && [ "$n" -lt 48 ]; then gh workflow run six-language-full-revision.yml --ref main; fi
   images:
     runs-on: ubuntu-latest
     timeout-minutes: 25
