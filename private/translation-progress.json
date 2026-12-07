@@ -1,12 +1,12 @@
 {
-  "checked_at": "2026-12-07T12:17:41.688708+00:00",
+  "checked_at": "2026-12-07T12:21:53.139874+00:00",
   "topics": 26,
-  "languages": 348,
-  "tasks": 9048,
-  "run_id": 47818232061,
+  "languages": 6,
+  "tasks": 156,
+  "run_id": 47819047117,
   "published": 156,
-  "needs_review": 1065,
-  "no_direct_model": 7826,
+  "needs_review": 0,
+  "no_direct_model": 0,
   "pending": 0,
-  "retry": 1
+  "retry": 0
 }
