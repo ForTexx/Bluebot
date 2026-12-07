@@ -1,0 +1,21 @@
+{
+  "run_id": 47832957480,
+  "checked_at": "2026-12-07T13:39:42.946023+00:00",
+  "fact_texts": 30816,
+  "language_tasks": 37836,
+  "topics_with_facts": 5136,
+  "languages": {
+    "cs": 5136,
+    "de": 5136,
+    "en": 5136,
+    "pl": 5136,
+    "sk": 5136,
+    "uk": 5136
+  },
+  "states": {
+    "fact_text_saved": 30816,
+    "needs_evidence": 7020
+  },
+  "status": "needs_review",
+  "published_articles": 0
+}
