@@ -1,0 +1,93 @@
+name: Complete editorial work queues
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/complete-editorial.yml']
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: bluebot-complete-editorial
+  cancel-in-progress: false
+jobs:
+  editorial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/encyclopedia-v1
+      - name: Restore verified checkpoint
+        run: |
+          mkdir -p output
+          restored=0
+          for run in $(gh run list --workflow complete-editorial.yml --status completed --limit 10 --json databaseId --jq '.[].databaseId') 47783961866; do
+            rm -rf output
+            mkdir -p output
+            for artifact in complete-editorial bulk-drafts; do
+              if gh run download "$run" -n "$artifact" -D output && python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=30804; assert d.execute('SELECT count(*) FROM wiki_candidates').fetchone()[0]>=11780; assert d.execute('SELECT count(*) FROM rewrite_facts').fetchone()[0]>=5525"; then
+                restored=1
+                break 2
+              fi
+            done
+          done
+          test "$restored" = 1
+      - name: Materialize all seven work queues
+        run: python3 bin/editorial_work.py --db output/wiki.sqlite --report output/editorial-work.json
+      - name: Record checkpoint before processing
+        run: |
+          python3 - <<'PY'
+          import sqlite3,json,pathlib
+          with sqlite3.connect('output/wiki.sqlite') as d:
+              counts={}
+              for t in ('identity_checks','broaden_checked','rewrite_facts','rewrite_labels','rewrite_enriched'):
+                  counts[t]=d.execute('SELECT count(*) FROM '+t).fetchone()[0] if d.execute('SELECT 1 FROM sqlite_master WHERE name=?',(t,)).fetchone() else 0
+          pathlib.Path('output/before.json').write_text(json.dumps(counts))
+          PY
+      - name: Recover missing topic identities and facts
+        run: python3 bin/complete_remaining.py --db output/wiki.sqlite --agent 'myBlueBot/2.0 (https://mybluebot.com)'
+      - name: Verify and preserve current work
+        if: always()
+        run: |
+          test -s output/wiki.sqlite
+          python3 bin/editorial_work.py --db output/wiki.sqlite --report output/editorial-work.json
+          python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert not d.execute('PRAGMA foreign_key_check').fetchall()"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: complete-editorial
+          path: output/
+          if-no-files-found: error
+      - name: Continue only when useful work was completed
+        if: success()
+        run: |
+          if ! grep -qx batch_finished output/completion-status.txt; then
+            echo "External service paused. Hourly schedule will retry."
+            exit 0
+          fi
+          if python3 - <<'PY'
+          import sqlite3,json
+          before=json.load(open('output/before.json'))
+          with sqlite3.connect('output/wiki.sqlite') as d:
+              after={t:d.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in before}
+              identity=d.execute("SELECT count(*) FROM wiki_candidates c LEFT JOIN identity_checks k ON c.edition=k.edition AND c.pageid=k.pageid WHERE (c.wikidata IS NULL OR c.wikidata='') AND k.pageid IS NULL").fetchone()[0]
+              broader=d.execute("SELECT count(DISTINCT f.qid) FROM rewrite_facts f JOIN rewrite_tasks t ON t.topic_key=f.qid LEFT JOIN broaden_checked b ON b.qid=f.qid WHERE t.state IN ('needs_facts','needs_translation_or_facts') AND b.qid IS NULL").fetchone()[0]
+              newfacts=d.execute("SELECT count(DISTINCT p.topic_key) FROM rewrite_pages p LEFT JOIN rewrite_facts f ON f.qid=p.topic_key LEFT JOIN rewrite_unavailable u ON u.qid=p.topic_key WHERE p.topic_key LIKE 'Q%' AND f.qid IS NULL AND u.qid IS NULL").fetchone()[0]
+              needed=set()
+              for (r,) in d.execute('SELECT relations FROM rewrite_facts'):
+                  for ids in json.loads(r).values():needed.update(ids)
+              needed.difference_update(q for (q,) in d.execute('SELECT qid FROM rewrite_labels'))
+          print('Remaining API work',identity,broader,newfacts,len(needed))
+          raise SystemExit(0 if any(after[t]>before[t] for t in before) and identity+broader+newfacts+len(needed)>0 else 1)
+          PY
+          then
+            sleep 30
+            gh workflow run complete-editorial.yml --ref main
+          else
+            echo "No further productive API batch; editorial writing and review remain separate."
+          fi
