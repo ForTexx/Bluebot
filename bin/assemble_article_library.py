@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Merge factual, editorial, image and taxonomy checkpoints into one review library."""
-import argparse,sqlite3,json,hashlib,datetime
+import argparse,sqlite3,json,hashlib,datetime,shutil
 from pathlib import Path
 LANGS=('cs','sk','en','de','pl','uk')
 def attach(d,name,p):
@@ -30,9 +30,9 @@ def main():
             d.execute("""INSERT INTO articles(topic,lang,title,body,fact_body,evidence,source_url,state)
             SELECT q.topic,q.lang,f.title,NULL,f.body,f.evidence,f.source_url,CASE WHEN f.topic IS NULL THEN 'needs_evidence' ELSE 'needs_expansion' END FROM facts.work_queue q LEFT JOIN facts.fact_articles f ON f.topic=q.topic AND f.lang=q.lang""")
             # A source change must not revive stale sections.
-            for topic,lang,body in d.execute("""SELECT s.topic,s.lang,group_concat(s.body,char(10)||char(10)) FROM (SELECT * FROM author.article_sections ORDER BY topic,lang,section_no) s JOIN author.fact_inputs f ON f.topic_key=s.topic AND f.lang=s.lang AND f.source_hash=s.source_hash WHERE s.word_count>0 GROUP BY s.topic,s.lang""").fetchall():
+            for topic,lang,body in d.execute("""SELECT s.topic,s.lang,group_concat(s.body,char(10)||char(10)) FROM (SELECT * FROM author.article_sections ORDER BY topic,lang,section_no) s JOIN author.fact_inputs f ON f.topic_key=s.topic AND f.lang=s.lang AND f.source_hash=s.source_hash JOIN facts.fact_articles current ON current.topic=s.topic AND current.lang=s.lang AND current.body=f.body AND current.evidence=f.evidence WHERE s.word_count>0 GROUP BY s.topic,s.lang""").fetchall():
                 d.execute("UPDATE articles SET body=?,word_count=?,state='article_draft' WHERE topic=? AND lang=?",(body,len(body.split()),topic,lang))
-            for topic,lang,title,body in d.execute("SELECT topic_key,lang,title,body FROM author.longform_articles").fetchall():
+            for topic,lang,title,body in d.execute("SELECT a.topic_key,a.lang,a.title,a.body FROM author.longform_articles a JOIN author.fact_inputs f ON f.topic_key=a.topic_key AND f.lang=a.lang JOIN facts.fact_articles current ON current.topic=a.topic_key AND current.lang=a.lang AND current.body=f.body AND current.evidence=f.evidence WHERE json_valid(a.evidence_json) AND json_extract(a.evidence_json,'$.source_hash')=f.source_hash").fetchall():
                 if len(body.split())>=1000 and body.count('## ')>=3:
                     d.execute("UPDATE articles SET title=?,body=?,word_count=?,state='ready_for_review' WHERE topic=? AND lang=?",(title,body,len(body.split()),topic,lang))
             for row in d.execute("SELECT topic,file_title,source_url,rights,local_file,sha256,review_state FROM images.image_candidates WHERE rights='Public domain'").fetchall():
@@ -42,6 +42,10 @@ def main():
                 if not d.execute('SELECT 1 FROM topics WHERE topic=?',(topic,)).fetchone():continue
                 # Preserve candidate status; never infer visual approval from license metadata.
                 d.execute('INSERT INTO image_candidates VALUES(?,?,?,?,?,?,?)',(topic,title,url,rights,filename,digest,'needs_visual_review'))
+                if d.execute('SELECT 1 FROM articles WHERE topic=? AND body IS NOT NULL LIMIT 1',(topic,)).fetchone():
+                    dest=a.out/'candidates'/filename
+                    dest.parent.mkdir(parents=True,exist_ok=True)
+                    shutil.copyfile(file,dest)
         assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
         assert not d.execute('PRAGMA foreign_key_check').fetchall()
         counts=dict(d.execute('SELECT state,count(*) FROM articles GROUP BY state'))
