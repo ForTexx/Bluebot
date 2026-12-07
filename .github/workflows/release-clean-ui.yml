@@ -2,7 +2,15 @@ name: Validate and release clean encyclopedia
 on:
   push:
     branches: [feature/encyclopedia-v1]
-    paths: ['.github/workflows/release-clean-ui.yml']
+    paths:
+      - '.github/workflows/release-clean-ui.yml'
+      - 'private/seed.json'
+      - 'private/reading-editions.json'
+      - 'private/timeline-additions.json'
+      - 'private/category-expansion.json'
+      - 'private/image-candidates.json'
+      - 'bin/apply_reading_editions.py'
+      - 'bin/import_public_images.py'
   workflow_dispatch:
 permissions:
   contents: write
