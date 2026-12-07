@@ -1,0 +1,45 @@
+name: Validate and release clean encyclopedia
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['.github/workflows/release-clean-ui.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mybluebot-public-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: docker build -f deploy/Render.Dockerfile -t bluebot-release .
+      - run: |
+          docker run -d --name bluebot -p 127.0.0.1:10000:10000 -e RENDER_EXTERNAL_URL=https://example.invalid bluebot-release
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:10000/cs/ >/tmp/home && break; sleep 1; done
+          grep -q 'Historická časová osa' /tmp/home
+          ! grep -qi 'wikipedia\|wikipedie\|licence\|použití obsahu' /tmp/home
+          curl -fsS 'http://127.0.0.1:10000/cs/suggest/?q=vesmir' | python3 -c "import json,sys; d=json.load(sys.stdin); assert d and all(x['kind']=='article' for x in d)"
+          curl -fsS 'http://127.0.0.1:10000/cs/?page=2' >/tmp/page2
+          grep -q 'rel="prev"' /tmp/page2
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:10000/private/content.sqlite)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:10000/progress.json)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:10000/cs/)" = 405
+          curl -fsSI http://127.0.0.1:10000/cs/ | grep -qi 'x-frame-options: DENY'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{const b=await chromium.launch({headless:true});for(const width of [320,375,430,768,1024,1440,1920]){const p=await b.newPage({viewport:{width,height:900}});for(const l of ['cs','sk','en','pl','de','uk']){await p.goto('http://127.0.0.1:10000/'+l+'/');if(await p.locator('h1').count()!==1)throw Error('heading '+l);if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('overflow '+width+' '+l);if(await p.locator('.history-axis .history-era').count()!==5)throw Error('timeline');if(await p.locator('#privacy-panel').isVisible())await p.locator('#privacy-ok').click();}await p.close();}const p=await b.newPage();await p.goto('http://127.0.0.1:10000/cs/');if(await p.locator('#privacy-panel').isVisible())await p.locator('#privacy-ok').click();await p.locator('.search input').fill('vesmir');await p.locator('.suggestions a').first().waitFor();await p.locator('.search input').press('ArrowDown');await p.locator('.search input').press('Enter');await p.waitForURL('**/clanky/**');await b.close();console.log('PASS: 42 responsive language/viewport combinations and keyboard autocomplete');})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Publish tested commit to Render
+        run: |
+          git fetch origin render-encyclopedia-ready
+          git merge-base --is-ancestor FETCH_HEAD HEAD
+          git push origin HEAD:render-encyclopedia-ready
+      - if: always()
+        run: docker logs bluebot || true
