@@ -1,8 +1,9 @@
 {
   "language_tasks": 37836,
   "states": {
+    "in_progress": 1,
     "needs_evidence": 7059,
-    "needs_revision": 67,
+    "needs_revision": 66,
     "pending": 30710
   },
   "longform_drafts": 0,
@@ -14,6 +15,10 @@
     "pl",
     "uk"
   ],
-  "run_id": 47828081619,
-  "checked_at": "2026-12-07T13:24:56.666161+00:00"
+  "fact_texts": 30816,
+  "saved_sections": 9,
+  "partial_articles": 3,
+  "saved_words": 2274,
+  "run_id": 47830309587,
+  "checked_at": "2026-12-07T13:37:19.165303+00:00"
 }
