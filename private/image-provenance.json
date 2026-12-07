@@ -1,0 +1,22 @@
+{
+  "writing": {
+    "source": "https://www.metmuseum.org/art/collection/search/321938",
+    "image": "https://images.metmuseum.org/CRDImages/an/web-large/ME86_11_314.jpg",
+    "rights": "Met Open Access public domain",
+    "kind": "artifact",
+    "width": 600,
+    "height": 531,
+    "candidate_sha256": "8a102c2c0333fc68168d34275f372b766a4a7f9959378efd2b11f39d7d476b87",
+    "sha256": "ca496262e51d103f5bd1ecba23d961fb3817993a949e33e376a2041c220ca728"
+  },
+  "cretaceous-extinction": {
+    "source": "https://commons.wikimedia.org/wiki/File:Chicxulub_radar_topography.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/9/9c/Chicxulub_radar_topography.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "rights": "Public domain",
+    "kind": "radar",
+    "width": 715,
+    "height": 799,
+    "candidate_sha256": "1b31ff499cf97d1b6ca86f41e8a5f3432a48f2b0f8718d49e8f090ba87d44207",
+    "sha256": "4c37fda1fac34a20c84a18e5d34c42892ca69222951693d182c2a45ff1b3d4b1"
+  }
+}

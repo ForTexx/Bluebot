@@ -1,0 +1,28 @@
+{
+  "writing": {
+    "file": "writing.webp",
+    "width": 600,
+    "height": 531,
+    "captions": {
+      "cs": "Hliněná tabulka s klínovým písmem – chrámový inventář",
+      "sk": "Hlinená tabuľka s klinovým písmom – chrámový inventár",
+      "en": "Cuneiform clay tablet recording a temple inventory",
+      "pl": "Gliniana tabliczka z pismem klinowym – inwentarz świątyni",
+      "de": "Keilschrifttafel mit einem Tempelinventar",
+      "uk": "Глиняна клинописна табличка з описом храмового майна"
+    }
+  },
+  "cretaceous-extinction": {
+    "file": "cretaceous-extinction.webp",
+    "width": 715,
+    "height": 799,
+    "captions": {
+      "cs": "Radarová topografie poloostrova Yucatán s pozůstatky kráteru Chicxulub",
+      "sk": "Radarová topografia polostrova Yucatán so stopami krátera Chicxulub",
+      "en": "Radar topography of the Yucatán Peninsula showing traces of the Chicxulub crater",
+      "pl": "Topografia radarowa półwyspu Jukatan ze śladami krateru Chicxulub",
+      "de": "Radar-Topografie der Halbinsel Yucatán mit Spuren des Chicxulub-Kraters",
+      "uk": "Радарна топографія півострова Юкатан зі слідами кратера Чиксулуб"
+    }
+  }
+}
