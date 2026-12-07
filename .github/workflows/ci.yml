@@ -28,8 +28,8 @@ jobs:
           curl -fsS http://127.0.0.1:8080/cs/ | grep 'Gutenbergův knihtisk'
           curl -fsS 'http://127.0.0.1:8080/cs/search/?q=vznik+zeme' | grep 'Vznik Země'
           curl -fsS http://127.0.0.1:8080/uk/clanky/earth/ | grep 'Утворення Землі'
-          curl -fsS 'http://127.0.0.1:8080/cs/catalog/?edition=cs' | grep 'Katalog Wikipedie'
-          curl -fsS 'http://127.0.0.1:8080/en/catalog/?edition=sk' | grep 'Wikipedia catalogue'
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8080/cs/catalog/?edition=cs')" = 302
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8080/en/catalog/?edition=sk')" = 302
           curl -fsS http://127.0.0.1:8080/cs/clanky/magna-carta/ | grep 'Magna charta'
           curl -fsS http://127.0.0.1:8080/sitemap.xml | grep '<urlset'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/cs/clanky/missing/)" = 404
