@@ -32,6 +32,7 @@ jobs:
           git worktree add --detach /tmp/bluebot-production origin/render-encyclopedia-ready
           python3 bin/audit_full_revision.py --source /tmp/bluebot-production/private/render-snapshot.sqlite --out output --manifest /tmp/bluebot-production/private/article-images.json --provenance /tmp/bluebot-production/private/image-provenance.json --assets /tmp/bluebot-production/public/assets/history
           python3 tests/test_longform_sections.py
+          python3 tests/test_saved_sections.py
           cp output/revision-coverage.json /tmp/revision-before.json
       - name: Start local model
         timeout-minutes: 8
@@ -73,11 +74,11 @@ jobs:
         run: |
           python3 - <<'PY'
           import json,pathlib
-          b=json.load(open('/tmp/revision-before.json'))['revision_states']
-          a=json.load(open('output/revision-coverage.json'))['revision_states']
-          old=b.get('pending',0)+b.get('retry',0)
-          remaining=a.get('pending',0)+a.get('retry',0)
-          pathlib.Path('/tmp/next').write_text('yes' if 0<remaining<old else 'no')
+          before=json.load(open('/tmp/revision-before.json')); after=json.load(open('output/revision-coverage.json'))
+          b=before['revision_states']; a=after['revision_states']
+          old=b.get('pending',0)+b.get('retry',0)+b.get('in_progress',0)
+          remaining=a.get('pending',0)+a.get('retry',0)+a.get('in_progress',0)
+          pathlib.Path('/tmp/next').write_text('yes' if remaining>0 and (remaining<old or after.get('saved_sections',0)>before.get('saved_sections',0)) else 'no')
           PY
           n=$(gh run list --workflow six-language-full-revision.yml --branch main --created ">=$(date -u +%F)" --limit 100 --json databaseId --jq length)
           if [ "$(cat /tmp/next)" = yes ] && [ "$n" -lt 12 ]; then gh workflow run six-language-full-revision.yml --ref main; fi
