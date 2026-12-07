@@ -1,0 +1,49 @@
+name: Offline translation pilot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/local-translation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bluebot-offline-translation
+  cancel-in-progress: false
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OLLAMA_HOST: 127.0.0.1:11434
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/encyclopedia-v1
+      - name: Restore prior translation checkpoint
+        run: |
+          mkdir -p output
+          previous=$(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=offline-translations&per_page=20' --jq '.artifacts | map(select(.expired==false)) | .[0].workflow_run.id // empty')
+          if [ -n "$previous" ]; then
+            gh run download "$previous" -n offline-translations -D output
+          fi
+      - name: Start temporary local model
+        timeout-minutes: 5
+        run: |
+          curl -fsSL --retry 2 https://ollama.com/install.sh -o /tmp/install-ollama.sh
+          sh /tmp/install-ollama.sh
+          OLLAMA_HOST=127.0.0.1:11434 ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/tags && break; sleep 1; done
+          ollama pull qwen2.5:7b
+          ollama list
+      - name: Translate one approved Czech article into next pending language
+        timeout-minutes: 5
+        run: python3 bin/local_translate.py --db private/render-snapshot.sqlite --output output --topic universe --limit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-translations
+          path: output/*.json
+          if-no-files-found: warn
+          retention-days: 30
