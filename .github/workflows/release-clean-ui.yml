@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency:
-  group: mybluebot-public-release
+  group: bluebot-complete-editorial
   cancel-in-progress: false
 jobs:
   release:
@@ -17,6 +18,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Restore newest private checkpoint and consolidate all batches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          work="$RUNNER_TEMP/mybluebot-checkpoint"
+          restored=0
+          for run in $(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=complete-editorial&per_page=100' --jq '.artifacts[] | select(.expired==false) | .workflow_run.id' | awk '!seen[$0]++' | head -15) 47785977996; do
+            rm -rf "$work"
+            mkdir -p "$work"
+            if gh run download "$run" -n complete-editorial -D "$work" && python3 -c "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=30816; assert d.execute('SELECT count(*) FROM rewrite_tasks').fetchone()[0]>=37836" "$work/wiki.sqlite"; then
+              restored=1
+              break
+            fi
+          done
+          test "$restored" = 1
+          python3 bin/build_release_from_checkpoint.py --checkpoint "$work/wiki.sqlite" --batch-dir "$work/editorial-batches" --snapshot private/render-snapshot.sqlite --stats private/render-stats.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: complete-editorial
+          path: |
+            ${{ runner.temp }}/mybluebot-checkpoint/wiki.sqlite
+            ${{ runner.temp }}/mybluebot-checkpoint/completion-status.txt
+            ${{ runner.temp }}/mybluebot-checkpoint/editorial-batches/
+          if-no-files-found: error
       - run: docker build -f deploy/Render.Dockerfile -t bluebot-release .
       - run: |
           docker run -d --name bluebot -p 127.0.0.1:10000:10000 -e RENDER_EXTERNAL_URL=https://example.invalid bluebot-release
@@ -49,8 +75,15 @@ jobs:
           JS
       - name: Publish tested commit to Render
         run: |
-          git fetch origin render-encyclopedia-ready
-          git merge-base --is-ancestor FETCH_HEAD HEAD
-          git push origin HEAD:render-encyclopedia-ready
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f private/render-snapshot.sqlite private/render-stats.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Consolidate all editorial checkpoints into validated public snapshot"
+          fi
+          git fetch origin feature/encyclopedia-v1 render-encyclopedia-ready
+          git merge-base --is-ancestor origin/feature/encyclopedia-v1 HEAD
+          git merge-base --is-ancestor origin/render-encyclopedia-ready HEAD
+          git push --atomic origin HEAD:feature/encyclopedia-v1 HEAD:render-encyclopedia-ready
       - if: always()
         run: docker logs bluebot || true
