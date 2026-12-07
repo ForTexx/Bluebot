@@ -67,7 +67,14 @@ jobs:
       - name: Draft evidence-supported articles in SQLite
         if: steps.baseline.outputs.pending != '0'
         timeout-minutes: 15
-        run: python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --limit 1000 --seconds 660
+        run: |
+          python3 bin/live_editorial_progress.py output/editorial-six.sqlite &
+          reporter=$!
+          trap 'kill "$reporter" 2>/dev/null || true' EXIT
+          python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --limit 1000 --seconds 660
+          kill "$reporter" 2>/dev/null || true
+          wait "$reporter" 2>/dev/null || true
+          python3 bin/live_editorial_progress.py output/editorial-six.sqlite --once --finished
       - name: Preserve validated SQLite
         if: always()
         run: |
