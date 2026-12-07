@@ -44,7 +44,7 @@ jobs:
           ollama pull qwen2.5:3b
       - name: Rewrite all existing articles in resumable batches
         timeout-minutes: 15
-        run: python3 bin/revise_published_six.py --db output/revision-six.sqlite --limit 1000 --seconds 660
+        run: python3 bin/revise_published_six.py --db output/revision-six.sqlite --limit 1 --seconds 660
       - uses: actions/upload-artifact@v4
         if: always()
         with:
