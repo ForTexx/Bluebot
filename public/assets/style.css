@@ -24,3 +24,16 @@ footer{color:var(--muted);font-size:.95rem;padding:1.6rem;display:flex;justify-c
 .cookie-panel h2{margin:0 0 .45rem;font-size:1.2rem}.cookie-panel p{margin:.5rem 0;color:var(--muted);font-size:.98rem}.cookie-actions{display:flex;gap:.65rem;flex-wrap:wrap;margin-top:1rem}.cookie-actions button{flex:1;min-width:120px}.cookie-actions button.secondary{background:#15263c;border-color:#6390bd}.cookie-settings{background:none;border:0;text-decoration:underline;text-underline-offset:.2em;color:var(--blue);font-weight:400;padding:.2rem .4rem;min-height:44px}.cookie-settings:hover{background:#15263c}
 @media(max-width:600px){.bar{padding:.8rem 1rem;gap:.35rem}.bar nav{width:100%;justify-content:space-between;gap:0}.bar nav a{min-width:42px;padding:.35rem}.hero{padding:1.1rem;border-radius:14px}.search button{padding:.5rem .85rem}.filters label{display:flex;justify-content:space-between;align-items:center;gap:.6rem}.filters select{max-width:72%;min-width:0}.era-track{gap:6px}.era-track a{min-height:76px}.event{padding:.85rem .9rem}.event strong{font-size:1.07rem}.event .date{font-size:.9rem}.cookie-panel{inset:auto .6rem .6rem;padding:1rem}.cookie-actions button{min-width:0;flex-basis:45%}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Consistent typography and optical centering. */
+h1,h2,h3{font-weight:720;letter-spacing:-.025em;text-wrap:balance;color:var(--text)}
+h1{margin:.2em 0 .45em}h2{margin:2rem 0 .9rem}h3{font-size:1.15rem;line-height:1.4;margin:1.5rem 0 .6rem}
+p{margin:.7em 0 1em;text-wrap:pretty}article #body p{white-space:normal;word-break:normal;hyphens:auto}
+.hero .eyebrow{margin:0 0 .65rem;font-size:.84rem;text-transform:none;letter-spacing:.025em}
+.hero>p:not(.eyebrow){line-height:1.7;color:var(--muted)}
+.search button,.voice button,.cookie-actions button,.article-nav a{display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:.45rem;line-height:1.4}
+.event>span:last-child{display:grid;place-items:center;align-self:center;justify-self:end;width:28px;height:28px;font-size:1.15rem;line-height:1;color:var(--blue)}
+.event>span:nth-child(2){min-width:0}.event .date{align-self:center}.event:hover{color:var(--text)}
+.voice{align-items:center}.voice label{display:flex;align-items:center;gap:.6rem}.voice p{flex-basis:100%;margin:0}
+.bar nav a{line-height:1;align-items:center;justify-content:center}.filters label{line-height:1.4}
+@media(max-width:360px){.bar nav a{min-width:36px;font-size:.82rem;padding:.3rem}.search{flex-wrap:wrap}.search input{flex-basis:100%}.search button{width:100%}.cookie-actions button{flex-basis:100%}}
