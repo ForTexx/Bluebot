@@ -11,7 +11,8 @@ with sync_playwright() as p:
   assert response.status==200
   assert page.locator('h1').is_visible()
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-  page.locator('input[name=q]').fill('vznik zeme');page.locator('form button').click();page.get_by_text('Vznik Země',exact=True).click()
+  if page.locator('#privacy-panel').is_visible(): page.locator('#privacy-ok').click()
+  page.locator('input[name=q]').fill('vznik zeme');page.locator('form button').click();page.locator('.timeline .event').filter(has_text='Vznik Země').click()
   assert page.locator('h1').inner_text()=='Vznik Země'
   page.locator('header a[hreflang=uk]').click();assert page.locator('html').get_attribute('lang')=='uk';assert page.locator('h1').inner_text()=='Утворення Землі'
   assert page.locator('#read').is_visible();assert not errors,errors
