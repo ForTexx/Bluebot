@@ -11,6 +11,10 @@ def open_db(path):
     CREATE TABLE IF NOT EXISTS longform_articles(topic_key TEXT NOT NULL,lang TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,evidence_json TEXT NOT NULL,review_state TEXT NOT NULL DEFAULT 'needs_review',PRIMARY KEY(topic_key,lang));
     CREATE TABLE IF NOT EXISTS local_author_queue(topic_key TEXT,lang TEXT,state TEXT NOT NULL,source_hash TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,last_error TEXT,PRIMARY KEY(topic_key,lang));
     """)
+    d.execute("""CREATE TABLE IF NOT EXISTS article_sections(
+        topic TEXT NOT NULL,lang TEXT NOT NULL,source_hash TEXT NOT NULL,section_no INTEGER NOT NULL,
+        body TEXT NOT NULL,word_count INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(topic,lang,source_hash,section_no))""")
     return d
 
 def prepare(d, catalogue):
@@ -68,25 +72,44 @@ def generate_long(title,facts,evidence,lang,model,deadline):
         if len(body.split())>=1000 and len(re.findall(r'(?m)^## .+',body))>=3:return body
     return '\n\n'.join(parts)
 
+FOCUSES=('Introduction and definition','Historical context and chronology','Key characteristics and mechanisms','Documented consequences and significance','Further factual context and limitations','Additional distinct supported facts')
+def generate_saved(d,topic,lang,digest,title,facts,evidence,model,deadline):
+    parts=[body for (body,) in d.execute("SELECT body FROM article_sections WHERE topic=? AND lang=? AND source_hash=? AND body<>'' ORDER BY section_no",(topic,lang,digest))]
+    existing={x[0] for x in d.execute("SELECT section_no FROM article_sections WHERE topic=? AND lang=? AND source_hash=?",(topic,lang,digest))}
+    for i,focus in enumerate(FOCUSES):
+        body='\n\n'.join(parts)
+        if len(body.split())>=1000 and len(re.findall(r'(?m)^## .+',body))>=3:break
+        if i in existing:continue
+        if time.monotonic()+15>=deadline:break
+        section=generate(title,facts,evidence,lang,model,focus,parts)
+        paragraphs={p.strip().casefold() for part in parts for p in part.split('\n\n') if p.strip() and not p.startswith('## ')}
+        valid=section.startswith('## ') and len(section.split())>=50 and not re.search(r'https?://|<[^>]+>',section) and not any(p.strip().casefold() in paragraphs for p in section.split('\n\n') if p.strip() and not p.startswith('## '))
+        saved=section if valid else ''
+        with d:
+            d.execute("INSERT OR REPLACE INTO article_sections(topic,lang,source_hash,section_no,body,word_count) VALUES(?,?,?,?,?,?)",(topic,lang,digest,i,saved,len(saved.split())))
+        existing.add(i)
+        if valid:parts.append(saved);print('SECTION_SAVED',topic,lang,i,len(saved.split()),flush=True)
+    return '\n\n'.join(parts),len(existing)==len(FOCUSES)
+
 def run(d,model,limit,seconds):
     deadline=time.monotonic()+seconds
     # Prefer English originals, then the remaining five languages, without repeating completed rows.
     rows=d.execute("""SELECT f.topic_key,f.lang,f.title,f.body,f.evidence,f.source_url,f.source_hash
  FROM fact_inputs f JOIN local_author_queue q USING(topic_key,lang)
- WHERE (q.state IN ('pending','retry') OR (q.state='needs_revision' AND q.attempts<2)) ORDER BY q.attempts,CASE f.lang WHEN 'en' THEN 0 ELSE 1 END,length(f.body) DESC,f.topic_key LIMIT ?""",(limit,)).fetchall()
+ WHERE (q.state IN ('pending','retry','in_progress') OR (q.state='needs_revision' AND NOT EXISTS(SELECT 1 FROM article_sections x WHERE x.topic=f.topic_key AND x.lang=f.lang AND x.source_hash=f.source_hash))) ORDER BY CASE q.state WHEN 'in_progress' THEN 0 WHEN 'needs_revision' THEN 1 ELSE 2 END,q.attempts,CASE f.lang WHEN 'en' THEN 0 ELSE 1 END,length(f.body) DESC,f.topic_key LIMIT ?""",(limit,)).fetchall()
     for topic,lang,title,facts,evidence,url,digest in rows:
         if time.monotonic()>=deadline:break
         if evidence_count(evidence)<6:
             with d:d.execute("UPDATE local_author_queue SET state='needs_evidence' WHERE topic_key=? AND lang=?",(topic,lang))
             continue
         try:
-            body=generate_long(title,facts,evidence,lang,model,deadline)
-            if body=='INSUFFICIENT_EVIDENCE':state='needs_evidence'
+            body,exhausted=generate_saved(d,topic,lang,digest,title,facts,evidence,model,deadline)
+            if not body and exhausted:state='needs_evidence'
             elif len(body.split())>=1000 and len(re.findall(r'(?m)^## .+',body))>=3 and not re.search(r'https?://|<[^>]+>',body):
                 with d:
                     d.execute("INSERT OR IGNORE INTO longform_articles VALUES(?,?,?,?,?,'needs_review')",(topic,lang,title,body,json.dumps({'source':url,'facts':json.loads(evidence),'source_hash':digest,'engine':model,'independent_review_required':True},ensure_ascii=False)))
                 state='needs_review'
-            else:state='needs_revision'
+            else:state='needs_revision' if exhausted else 'in_progress'
             with d:d.execute("UPDATE local_author_queue SET state=?,attempts=attempts+1,last_error=NULL WHERE topic_key=? AND lang=?",(state,topic,lang))
             print('LOCAL_AUTHOR',topic,lang,state,'words',len(body.split()),'headings',len(re.findall(r'(?m)^## .+',body)),flush=True)
         except Exception as e:
@@ -103,7 +126,7 @@ def main():
             if not a.plan_only:run(d,a.model,a.limit,a.seconds)
         finally:
             assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-            report={'language_tasks':d.execute('SELECT count(*) FROM local_author_queue').fetchone()[0],'states':dict(d.execute('SELECT state,count(*) FROM local_author_queue GROUP BY state')),'longform_drafts':d.execute('SELECT count(*) FROM longform_articles').fetchone()[0],'languages':list(LANGS)}
+            report={'language_tasks':d.execute('SELECT count(*) FROM local_author_queue').fetchone()[0],'states':dict(d.execute('SELECT state,count(*) FROM local_author_queue GROUP BY state')),'longform_drafts':d.execute('SELECT count(*) FROM longform_articles').fetchone()[0],'languages':list(LANGS),'fact_texts':d.execute("SELECT count(*) FROM fact_inputs WHERE length(trim(body))>0").fetchone()[0],'saved_sections':d.execute("SELECT count(*) FROM article_sections WHERE word_count>0").fetchone()[0],'partial_articles':d.execute("SELECT count(*) FROM (SELECT DISTINCT topic,lang FROM article_sections WHERE word_count>0)").fetchone()[0],'saved_words':d.execute("SELECT coalesce(sum(word_count),0) FROM article_sections").fetchone()[0]}
             (a.out/'editorial-coverage.json').write_text(json.dumps(report,indent=2))
             print(json.dumps(report),flush=True)
 if __name__=='__main__':main()
