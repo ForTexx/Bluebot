@@ -1,9 +1,8 @@
 {
   "language_tasks": 37836,
   "states": {
-    "in_progress": 1,
     "needs_evidence": 7059,
-    "needs_revision": 66,
+    "needs_revision": 67,
     "pending": 30710
   },
   "longform_drafts": 0,
@@ -19,6 +18,6 @@
   "saved_sections": 9,
   "partial_articles": 3,
   "saved_words": 2274,
-  "run_id": 47830309587,
-  "checked_at": "2026-12-07T13:37:19.165303+00:00"
+  "run_id": 47832573237,
+  "checked_at": "2026-12-07T13:41:25.917574+00:00"
 }
