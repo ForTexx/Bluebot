@@ -7,7 +7,7 @@ on:
     - cron: '41 1,7,13,19 * * *'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: write
 concurrency:
   group: bluebot-six-language-author
@@ -88,6 +88,22 @@ jobs:
             output/editorial-coverage.json
           retention-days: 30
           if-no-files-found: error
+      - name: Publish editorial dashboard checkpoint
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import json,os,datetime,base64,pathlib
+          p=pathlib.Path('output/editorial-coverage.json')
+          d=json.loads(p.read_text())
+          d.update(run_id=int(os.environ['GITHUB_RUN_ID']),checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
+          pathlib.Path('/tmp/editorial-dashboard.b64').write_text(base64.b64encode((json.dumps(d,indent=2)+'\n').encode()).decode())
+          PY
+          for attempt in 1 2 3; do
+            sha=$(gh api repos/ForTexx/Bluebot/contents/progress/editorial.json?ref=main --jq .sha)
+            if gh api --method PUT repos/ForTexx/Bluebot/contents/progress/editorial.json -f message="Update editorial progress" -f branch=main -f sha="$sha" -f content="$(cat /tmp/editorial-dashboard.b64)" >/dev/null; then exit 0; fi
+            sleep 3
+          done
+          exit 1
       - name: Continue productive batches and notify translation pipeline
         if: success()
         run: |
