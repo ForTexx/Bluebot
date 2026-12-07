@@ -96,7 +96,7 @@ def run(d,model,limit,seconds):
     # Prefer English originals, then the remaining five languages, without repeating completed rows.
     rows=d.execute("""SELECT f.topic_key,f.lang,f.title,f.body,f.evidence,f.source_url,f.source_hash
  FROM fact_inputs f JOIN local_author_queue q USING(topic_key,lang)
- WHERE (q.state IN ('pending','retry','in_progress') OR (q.state='needs_revision' AND NOT EXISTS(SELECT 1 FROM article_sections x WHERE x.topic=f.topic_key AND x.lang=f.lang AND x.source_hash=f.source_hash))) ORDER BY CASE q.state WHEN 'in_progress' THEN 0 WHEN 'needs_revision' THEN 1 ELSE 2 END,q.attempts,CASE f.lang WHEN 'en' THEN 0 ELSE 1 END,length(f.body) DESC,f.topic_key LIMIT ?""",(limit,)).fetchall()
+ WHERE f.lang='en' AND (q.state IN ('pending','retry','in_progress') OR (q.state='needs_revision' AND NOT EXISTS(SELECT 1 FROM article_sections x WHERE x.topic=f.topic_key AND x.lang=f.lang AND x.source_hash=f.source_hash))) ORDER BY CASE q.state WHEN 'in_progress' THEN 0 WHEN 'needs_revision' THEN 1 ELSE 2 END,q.attempts,CASE f.lang WHEN 'en' THEN 0 ELSE 1 END,length(f.body) DESC,f.topic_key LIMIT ?""",(limit,)).fetchall()
     for topic,lang,title,facts,evidence,url,digest in rows:
         if time.monotonic()>=deadline:break
         if evidence_count(evidence)<6:
@@ -107,7 +107,7 @@ def run(d,model,limit,seconds):
             if not body and exhausted:state='needs_evidence'
             elif len(body.split())>=1000 and len(re.findall(r'(?m)^## .+',body))>=3 and not re.search(r'https?://|<[^>]+>',body):
                 with d:
-                    d.execute("INSERT OR IGNORE INTO longform_articles VALUES(?,?,?,?,?,'needs_review')",(topic,lang,title,body,json.dumps({'source':url,'facts':json.loads(evidence),'source_hash':digest,'engine':model,'independent_review_required':True},ensure_ascii=False)))
+                    d.execute("INSERT INTO longform_articles VALUES(?,?,?,?,?,'needs_review') ON CONFLICT(topic_key,lang) DO UPDATE SET title=excluded.title,body=excluded.body,evidence_json=excluded.evidence_json,review_state='needs_review'",(topic,lang,title,body,json.dumps({'source':url,'facts':json.loads(evidence),'source_hash':digest,'engine':model,'independent_review_required':True},ensure_ascii=False)))
                 state='needs_review'
             else:state='needs_revision' if exhausted else 'in_progress'
             with d:d.execute("UPDATE local_author_queue SET state=?,attempts=attempts+1,last_error=NULL WHERE topic_key=? AND lang=?",(state,topic,lang))
