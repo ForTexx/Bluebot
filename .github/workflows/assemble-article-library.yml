@@ -1,0 +1,67 @@
+name: Assemble complete article library
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/assemble-article-library.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '12 * * * *'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: bluebot-assembled-library
+  cancel-in-progress: false
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: free-hosting-cloudflare
+      - name: Restore all latest SQLite checkpoints
+        run: |
+          set -eu
+          restore() {
+            local name="$1" dir="$2" run
+            mkdir -p "$dir"
+            run=$(gh api "repos/ForTexx/Bluebot/actions/artifacts?name=$name&per_page=20" --jq '.artifacts | map(select(.expired==false)) | .[0].workflow_run.id // empty')
+            test -n "$run"
+            gh run download "$run" -n "$name" -D "$dir"
+          }
+          restore factual-articles-sqlite facts
+          restore six-language-editorial-sqlite author
+          restore six-language-image-candidates images
+          restore six-language-taxonomy taxonomy
+      - name: Join articles, facts, categories, chronology and image candidates
+        run: |
+          python3 bin/assemble_article_library.py --facts facts/factual-articles.sqlite --author author/editorial-six.sqlite --images images/images-six.sqlite --taxonomy taxonomy/taxonomy-six.sqlite --image-dir images/candidates --out library
+      - uses: actions/upload-artifact@v4
+        with:
+          name: complete-article-library-sqlite
+          path: library/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Update library progress
+        run: |
+          python3 - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path('library/library-progress.json')
+          d=json.loads(p.read_text())
+          d['run_id']=int(os.environ['GITHUB_RUN_ID'])
+          p.write_text(json.dumps(d,indent=2)+'\n')
+          PY
+          content=$(base64 -w0 library/library-progress.json)
+          for attempt in 1 2 3; do
+            sha=$(gh api 'repos/ForTexx/Bluebot/contents/progress/library.json?ref=main' --jq .sha 2>/dev/null || true)
+            if [ -n "$sha" ]; then
+              gh api --method PUT repos/ForTexx/Bluebot/contents/progress/library.json -f message="Update assembled library progress" -f branch=main -f sha="$sha" -f content="$content" && exit 0
+            else
+              gh api --method PUT repos/ForTexx/Bluebot/contents/progress/library.json -f message="Record assembled library progress" -f branch=main -f content="$content" && exit 0
+            fi
+            sleep 3
+          done
+          exit 1
