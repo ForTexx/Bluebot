@@ -1,11 +1,9 @@
 {
-  "run_id": 47823748178,
-  "checked_at": "2026-12-07T13:00:18Z",
   "language_tasks": 37836,
   "states": {
-    "needs_evidence": 7054,
-    "needs_revision": 60,
-    "pending": 30722
+    "needs_evidence": 7059,
+    "needs_revision": 67,
+    "pending": 30710
   },
   "longform_drafts": 0,
   "languages": [
@@ -15,5 +13,7 @@
     "de",
     "pl",
     "uk"
-  ]
+  ],
+  "run_id": 47828081619,
+  "checked_at": "2026-12-07T13:24:56.666161+00:00"
 }
