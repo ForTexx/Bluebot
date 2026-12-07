@@ -57,3 +57,5 @@ html{overflow-wrap:break-word}img,video,canvas{max-width:100%;height:auto}.bar>*
 @media(max-width:600px){.milestone-track{grid-template-columns:1fr;gap:1.25rem}.milestone-era a{padding:.75rem}.milestone-era strong{font-size:1rem}}
 
 .article-image{margin:1.5rem 0 2rem;text-align:center}.article-image img{display:block;width:auto;max-width:100%;max-height:520px;object-fit:contain;margin:auto;border-radius:12px;border:1px solid var(--line);background:var(--panel)}.article-image figcaption{font-size:.9rem;color:var(--muted);margin:.65rem 0}
+
+.milestone-era li.major-milestone a{border-left:3px solid var(--blue)}.milestone-era li.major-milestone::before{background:#d1e8ff;box-shadow:0 0 0 3px #294c70}
