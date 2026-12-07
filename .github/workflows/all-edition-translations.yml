@@ -38,6 +38,21 @@ jobs:
             fi
           done
           test "$restored" = 1
+      - name: Merge existing local author drafts into translation input
+        run: |
+          previous=$(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=six-language-editorial-sqlite&per_page=20' --jq '.artifacts | map(select(.expired==false)) | .[0].workflow_run.id // empty')
+          if [ -n "$previous" ]; then
+            mkdir -p local-author
+            gh run download "$previous" -n six-language-editorial-sqlite -D local-author
+            python3 - <<'PY'
+          import sqlite3
+          with sqlite3.connect('catalogue/wiki.sqlite') as d:
+              d.execute("ATTACH DATABASE 'local-author/editorial-six.sqlite' AS incoming")
+              assert d.execute('PRAGMA incoming.integrity_check').fetchone()[0]=='ok'
+              d.execute("CREATE TABLE IF NOT EXISTS longform_articles(topic_key TEXT NOT NULL,lang TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,evidence_json TEXT NOT NULL,review_state TEXT NOT NULL DEFAULT 'needs_review',PRIMARY KEY(topic_key,lang))")
+              d.execute("INSERT OR IGNORE INTO longform_articles SELECT topic_key,lang,title,body,evidence_json,review_state FROM incoming.longform_articles WHERE lang IN ('cs','sk','en','de','pl','uk')")
+          PY
+          fi
       - name: Restore existing translation checkpoint
         run: |
           previous=$(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=all-edition-translation-checkpoint&per_page=20' --jq '.artifacts | map(select(.expired==false)) | .[0].workflow_run.id // empty')
