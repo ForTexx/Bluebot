@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/all-edition-translations.yml']
   schedule:
-    - cron: '17 3,9,15,21 * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -64,7 +64,9 @@ jobs:
       - name: Load latest published SQLite source
         run: |
           git fetch origin render-encyclopedia-ready
-          git show origin/render-encyclopedia-ready:private/render-snapshot.sqlite > /tmp/bluebot-published.sqlite
+          git worktree add --detach /tmp/translation-production origin/render-encyclopedia-ready
+          (cd /tmp/translation-production && python3 bin/import_chatgpt_articles.py)
+          cp /tmp/translation-production/private/render-snapshot.sqlite /tmp/bluebot-published.sqlite
       - name: Materialize six-language coverage
         run: python3 bin/translate_all_editions.py --db /tmp/bluebot-published.sqlite --catalogue catalogue/wiki.sqlite --out output --plan-only
       - name: Record translation baseline
@@ -147,7 +149,7 @@ jobs:
           PY
           day=$(date -u +%F)
           n=$(gh run list --workflow all-edition-translations.yml --branch main --created ">=$day" --limit 100 --json databaseId --jq length)
-          if [ "$(cat /tmp/translation-next)" = yes ] && [ "$n" -lt 12 ]; then
+          if [ "$(cat /tmp/translation-next)" = yes ] && [ "$n" -lt 48 ]; then
             gh workflow run all-edition-translations.yml --ref main
           else
             echo "No further productive batch or daily safety limit reached; scheduled retry remains enabled."
