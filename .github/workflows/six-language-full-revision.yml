@@ -7,7 +7,7 @@ on:
     - cron: '49 2,8,14,20 * * *'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: write
 concurrency:
   group: bluebot-full-revision-six
@@ -53,6 +53,22 @@ jobs:
             output/revision-coverage.json
           retention-days: 30
           if-no-files-found: error
+      - name: Publish revision dashboard checkpoint
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import json,os,datetime,base64,pathlib
+          p=pathlib.Path('output/revision-coverage.json')
+          d=json.loads(p.read_text())
+          d.update(run_id=int(os.environ['GITHUB_RUN_ID']),checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
+          pathlib.Path('/tmp/revision-dashboard.b64').write_text(base64.b64encode((json.dumps(d,indent=2)+'\n').encode()).decode())
+          PY
+          for attempt in 1 2 3; do
+            sha=$(gh api repos/ForTexx/Bluebot/contents/progress/revision.json?ref=main --jq .sha)
+            if gh api --method PUT repos/ForTexx/Bluebot/contents/progress/revision.json -f message="Update revision progress" -f branch=main -f sha="$sha" -f content="$(cat /tmp/revision-dashboard.b64)" >/dev/null; then exit 0; fi
+            sleep 3
+          done
+          exit 1
       - name: Continue only when useful progress was made
         run: |
           python3 - <<'PY'
@@ -92,6 +108,22 @@ jobs:
           name: six-language-taxonomy
           path: taxonomy/
           retention-days: 30
+      - name: Publish taxonomy dashboard checkpoint
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import json,os,datetime,base64,pathlib
+          p=pathlib.Path('taxonomy/taxonomy-coverage.json')
+          d=json.loads(p.read_text())
+          d.update(run_id=int(os.environ['GITHUB_RUN_ID']),checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
+          pathlib.Path('/tmp/taxonomy-dashboard.b64').write_text(base64.b64encode((json.dumps(d,indent=2)+'\n').encode()).decode())
+          PY
+          for attempt in 1 2 3; do
+            sha=$(gh api repos/ForTexx/Bluebot/contents/progress/taxonomy.json?ref=main --jq .sha)
+            if gh api --method PUT repos/ForTexx/Bluebot/contents/progress/taxonomy.json -f message="Update taxonomy progress" -f branch=main -f sha="$sha" -f content="$(cat /tmp/taxonomy-dashboard.b64)" >/dev/null; then exit 0; fi
+            sleep 3
+          done
+          exit 1
       - run: python3 -m pip install Pillow
       - name: Discover subject-specific public-domain candidates
         timeout-minutes: 15
@@ -103,3 +135,19 @@ jobs:
           path: output/
           retention-days: 30
           if-no-files-found: error
+      - name: Publish images dashboard checkpoint
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import json,os,datetime,base64,pathlib
+          p=pathlib.Path('output/image-coverage.json')
+          d=json.loads(p.read_text())
+          d.update(run_id=int(os.environ['GITHUB_RUN_ID']),checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
+          pathlib.Path('/tmp/images-dashboard.b64').write_text(base64.b64encode((json.dumps(d,indent=2)+'\n').encode()).decode())
+          PY
+          for attempt in 1 2 3; do
+            sha=$(gh api repos/ForTexx/Bluebot/contents/progress/images.json?ref=main --jq .sha)
+            if gh api --method PUT repos/ForTexx/Bluebot/contents/progress/images.json -f message="Update images progress" -f branch=main -f sha="$sha" -f content="$(cat /tmp/images-dashboard.b64)" >/dev/null; then exit 0; fi
+            sleep 3
+          done
+          exit 1
