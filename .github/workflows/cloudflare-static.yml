@@ -1,0 +1,39 @@
+name: Cloudflare static edition
+on:
+  push:
+    branches: [free-hosting-cloudflare]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bluebot-static
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m py_compile bin/export_cloudflare.py
+      - run: python3 bin/export_cloudflare.py --out dist
+      - run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('dist')
+          report=json.loads((p/'coverage.json').read_text())
+          assert set(['cs','sk','en','de','pl','uk']) <= set(report['languages'])
+          assert report['published_articles'] >= 156
+          assert not list(p.rglob('*.sqlite'))
+          assert not list(p.rglob('*.php'))
+          for lang,count in report['languages'].items():
+              records=json.loads((p/lang/'search.json').read_text())
+              assert len(records)==count
+              for record in records:
+                  assert (p/record['url'].strip('/')/'index.html').is_file(), record['url']
+          print(report)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mybluebot-cloudflare
+          path: dist/
+          retention-days: 7
