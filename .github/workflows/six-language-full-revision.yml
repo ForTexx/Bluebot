@@ -1,0 +1,97 @@
+name: Full six-language article and image revision
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/six-language-full-revision.yml']
+  schedule:
+    - cron: '49 2,8,14,20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: bluebot-full-revision-six
+  cancel-in-progress: false
+jobs:
+  revision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OLLAMA_HOST: 127.0.0.1:11434
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: free-hosting-cloudflare
+      - name: Restore checkpoints and current production
+        run: |
+          mkdir -p output
+          previous=$(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=six-language-full-revision&per_page=20' --jq '.artifacts | map(select(.expired==false)) | .[0].workflow_run.id // empty')
+          if [ -n "$previous" ]; then gh run download "$previous" -n six-language-full-revision -D output; fi
+          git fetch origin render-encyclopedia-ready
+          git worktree add --detach /tmp/bluebot-production origin/render-encyclopedia-ready
+          python3 bin/audit_full_revision.py --source /tmp/bluebot-production/private/render-snapshot.sqlite --out output --manifest /tmp/bluebot-production/private/article-images.json --provenance /tmp/bluebot-production/private/image-provenance.json --assets /tmp/bluebot-production/public/assets/history
+          cp output/revision-coverage.json /tmp/revision-before.json
+      - name: Start local model
+        timeout-minutes: 8
+        run: |
+          curl -fsSL --retry 2 https://ollama.com/install.sh -o /tmp/install.sh
+          sh /tmp/install.sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/tags && break; sleep 1; done
+          ollama pull qwen2.5:3b
+      - name: Rewrite all existing articles in resumable batches
+        timeout-minutes: 15
+        run: python3 bin/revise_published_six.py --db output/revision-six.sqlite --limit 1000 --seconds 660
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: six-language-full-revision
+          path: |
+            output/revision-six.sqlite
+            output/revision-coverage.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Continue only when useful progress was made
+        run: |
+          python3 - <<'PY'
+          import json,pathlib
+          b=json.load(open('/tmp/revision-before.json'))['revision_states']
+          a=json.load(open('output/revision-coverage.json'))['revision_states']
+          old=b.get('pending',0)+b.get('retry',0)
+          remaining=a.get('pending',0)+a.get('retry',0)
+          pathlib.Path('/tmp/next').write_text('yes' if 0<remaining<old else 'no')
+          PY
+          n=$(gh run list --workflow six-language-full-revision.yml --branch main --created ">=$(date -u +%F)" --limit 100 --json databaseId --jq length)
+          if [ "$(cat /tmp/next)" = yes ] && [ "$n" -lt 12 ]; then gh workflow run six-language-full-revision.yml --ref main; fi
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: free-hosting-cloudflare
+      - name: Restore image checkpoint and article inventory
+        run: |
+          mkdir -p output revision catalogue
+          previous=$(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=six-language-image-candidates&per_page=20' --jq '.artifacts | map(select(.expired==false)) | .[0].workflow_run.id // empty')
+          if [ -n "$previous" ]; then gh run download "$previous" -n six-language-image-candidates -D output; fi
+          git fetch origin render-encyclopedia-ready
+          git worktree add --detach /tmp/bluebot-production origin/render-encyclopedia-ready
+          python3 bin/audit_full_revision.py --source /tmp/bluebot-production/private/render-snapshot.sqlite --out revision --manifest /tmp/bluebot-production/private/article-images.json --provenance /tmp/bluebot-production/private/image-provenance.json --assets /tmp/bluebot-production/public/assets/history
+          run=$(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=complete-editorial&per_page=20' --jq '.artifacts | map(select(.expired==false)) | .[0].workflow_run.id // empty')
+          test -n "$run"
+          gh run download "$run" -n complete-editorial -D catalogue
+      - run: python3 -m pip install Pillow
+      - name: Discover subject-specific public-domain candidates
+        timeout-minutes: 15
+        run: python3 bin/discover_topic_images.py --revision revision/revision-six.sqlite --catalogue catalogue/wiki.sqlite --out output --limit 1000 --seconds 660
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: six-language-image-candidates
+          path: output/
+          retention-days: 30
+          if-no-files-found: error
