@@ -5,7 +5,7 @@ const toggle=document.getElementById('read'),status=document.getElementById('voi
 const synth=window.speechSynthesis,locale={cs:'cs-CZ',sk:'sk-SK',en:'en-US',de:'de-DE',pl:'pl-PL',uk:'uk-UA'}[document.documentElement.lang]||document.documentElement.lang;
 let active=false,session=0,current=null,queue=[],position=0;
 box.hidden=false;
-function setActive(value){active=value;toggle.setAttribute('aria-pressed',String(value));toggle.classList.toggle('is-reading',value);toggle.setAttribute('aria-label',value?box.dataset.off:box.dataset.on);toggle.title=value?box.dataset.off:box.dataset.on;}
+function setActive(value){active=value;toggle.setAttribute('aria-pressed',String(value));toggle.classList.toggle('is-reading',value);toggle.setAttribute('aria-label',value?box.dataset.off:box.dataset.on);toggle.title=value?box.dataset.off:box.dataset.on;const label=toggle.querySelector('span');if(label)label.textContent=value?box.dataset.off:box.dataset.on;}
 function stop(){session++;setActive(false);current=null;queue=[];position=0;if(synth)synth.cancel();}
 setActive(false);
 if(!synth||!window.SpeechSynthesisUtterance){toggle.disabled=true;speed.disabled=true;status.textContent=box.dataset.unavailable;return;}
