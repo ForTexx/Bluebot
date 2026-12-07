@@ -2,7 +2,7 @@
 """Rewrite every published article as a long-form review draft, preserving the original."""
 import argparse,hashlib,json,re,sqlite3,time
 from pathlib import Path
-from local_author_six import generate, LANGS
+from local_author_six import generate_long, LANGS
 ROOT=Path(__file__).resolve().parents[1]
 def main():
     p=argparse.ArgumentParser();p.add_argument('--db',type=Path,required=True);p.add_argument('--limit',type=int,default=1000);p.add_argument('--seconds',type=int,default=660);p.add_argument('--model',default='qwen2.5:3b');a=p.parse_args()
@@ -15,13 +15,18 @@ def main():
             if r.get('source'):sources.setdefault(r['topic'],set()).add(r['source'])
     deadline=time.monotonic()+a.seconds
     with sqlite3.connect(a.db) as d:
+        d.execute("CREATE TABLE IF NOT EXISTS revision_engine_migrations (version INTEGER PRIMARY KEY)")
+        with d:
+            if not d.execute("SELECT 1 FROM revision_engine_migrations WHERE version=2").fetchone():
+                d.execute("UPDATE revision_queue SET revision_state='pending' WHERE revision_state='needs_revision'")
+                d.execute("INSERT INTO revision_engine_migrations VALUES(2)")
         rows=d.execute("SELECT topic,lang,title,original_body,source_sha256 FROM revision_queue WHERE revision_state IN ('pending','retry') ORDER BY CASE lang WHEN 'en' THEN 0 ELSE 1 END,topic,lang LIMIT ?",(a.limit,)).fetchall()
         for topic,lang,title,body,digest in rows:
             if time.monotonic()>=deadline:break
             if lang not in LANGS:raise ValueError('Unsupported language')
             evidence={'original_article':body,'source_references':sorted(sources.get(topic,[])),'source_sha256':digest,'note':'References are not fetched by this process; original text is the only supplied factual evidence.'}
             try:
-                result=generate(title,body,json.dumps(evidence,ensure_ascii=False),lang,a.model)
+                result=generate_long(title,body,json.dumps(evidence,ensure_ascii=False),lang,a.model,deadline)
                 if result=='INSUFFICIENT_EVIDENCE':state='needs_evidence'
                 elif 1000<=len(result.split())<=3500 and len(re.findall(r'(?m)^## .+',result))>=3 and not re.search(r'https?://|<[^>]+>',result):
                     with d:
@@ -29,7 +34,7 @@ def main():
                     state='needs_review'
                 else:state='needs_revision'
                 with d:d.execute("UPDATE revision_queue SET revision_state=? WHERE topic=? AND lang=?",(state,topic,lang))
-                print('REVISION',topic,lang,state,flush=True)
+                print('REVISION',topic,lang,state,'words',len(result.split()),'headings',len(re.findall(r'(?m)^## .+',result)),flush=True)
             except Exception as exc:
                 with d:d.execute("UPDATE revision_queue SET revision_state='retry' WHERE topic=? AND lang=?",(topic,lang))
                 print('REVISION_PAUSED',topic,lang,type(exc).__name__,flush=True);break
