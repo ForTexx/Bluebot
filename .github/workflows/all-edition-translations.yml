@@ -1,4 +1,4 @@
-name: All Wikipedia language editions
+name: Six-language SQLite translations
 on:
   push:
     branches: [main]
@@ -46,13 +46,17 @@ jobs:
           fi
       - name: Verify SQLite translation storage
         run: python3 tests/test_translation_sqlite.py
-      - name: Materialize full edition coverage
-        run: python3 bin/translate_all_editions.py --db private/render-snapshot.sqlite --catalogue catalogue/wiki.sqlite --out output --plan-only
+      - name: Load latest published SQLite source
+        run: |
+          git fetch origin render-encyclopedia-ready
+          git show origin/render-encyclopedia-ready:private/render-snapshot.sqlite > /tmp/bluebot-published.sqlite
+      - name: Materialize six-language coverage
+        run: python3 bin/translate_all_editions.py --db /tmp/bluebot-published.sqlite --catalogue catalogue/wiki.sqlite --out output --plan-only
       - name: Install local translator
         run: python3 -m pip install argostranslate
       - name: Translate resumable batch up to 1000
         timeout-minutes: 18
-        run: python3 bin/translate_all_editions.py --db private/render-snapshot.sqlite --catalogue catalogue/wiki.sqlite --out output --limit 1000 --seconds 720
+        run: python3 bin/translate_all_editions.py --db /tmp/bluebot-published.sqlite --catalogue catalogue/wiki.sqlite --out output --limit 1000 --seconds 720
       - name: Validate SQLite checkpoint
         if: always()
         run: |
@@ -62,7 +66,7 @@ jobs:
           assert p.is_file()
           with sqlite3.connect(p) as d:
               assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-              assert d.execute('SELECT count(DISTINCT lang) FROM translations').fetchone()[0]>=300
+              assert {x[0] for x in d.execute('SELECT DISTINCT lang FROM translations')}=={'cs','sk','en','de','pl','uk'}
               print(d.execute('SELECT state,count(*) FROM translations GROUP BY state').fetchall())
           PY
       - uses: actions/upload-artifact@v4
@@ -89,7 +93,8 @@ jobs:
           old=json.loads(p.read_text())
           d={'checked_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'topics':r['topics'],'languages':r['languages'],'tasks':r['tasks'],'run_id':int(os.environ['GITHUB_RUN_ID'])}
           for k in ('published','needs_review','no_direct_model','pending','retry'):d[k]=int(s.get(k,0))
-          assert d['published']>=old['published'] and d['needs_review']>=old['needs_review'], 'Regressed checkpoint; do not deploy'
+          assert d['languages']==6 and d['published']>=old['published'], 'Regressed published checkpoint; do not deploy'
+          if old['languages']==6: assert d['needs_review']>=old['needs_review'], 'Regressed scoped draft checkpoint'
           if all(d[k]==old[k] for k in d if k not in ('checked_at','run_id')):
               print('No count changes; skip deploy')
           else:
