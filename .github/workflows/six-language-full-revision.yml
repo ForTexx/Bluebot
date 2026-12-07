@@ -84,6 +84,13 @@ jobs:
           run=$(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=complete-editorial&per_page=20' --jq '.artifacts | map(select(.expired==false)) | .[0].workflow_run.id // empty')
           test -n "$run"
           gh run download "$run" -n complete-editorial -D catalogue
+      - name: Build chronological and category SQLite
+        run: python3 bin/build_topic_taxonomy.py --catalogue catalogue/wiki.sqlite --source /tmp/bluebot-production/private/render-snapshot.sqlite --out taxonomy
+      - uses: actions/upload-artifact@v4
+        with:
+          name: six-language-taxonomy
+          path: taxonomy/
+          retention-days: 30
       - run: python3 -m pip install Pillow
       - name: Discover subject-specific public-domain candidates
         timeout-minutes: 15
