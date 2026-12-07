@@ -1,0 +1,51 @@
+name: Complete editorial work queues
+on:
+  push:
+    branches: [feature/encyclopedia-v1]
+    paths: ['.github/workflows/complete-editorial.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bluebot-complete-editorial
+  cancel-in-progress: false
+jobs:
+  editorial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore verified checkpoint
+        run: |
+          mkdir -p output
+          restored=0
+          for run in $(gh run list --workflow complete-editorial.yml --branch feature/encyclopedia-v1 --status completed --limit 10 --json databaseId --jq '.[].databaseId') 47779560187; do
+            rm -rf output
+            mkdir -p output
+            for artifact in complete-editorial bulk-drafts; do
+              if gh run download "$run" -n "$artifact" -D output && python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=25000; assert d.execute('SELECT count(*) FROM wiki_candidates').fetchone()[0]>=11780; assert d.execute('SELECT count(*) FROM rewrite_facts').fetchone()[0]>=5525"; then
+                restored=1
+                break 2
+              fi
+            done
+          done
+          test "$restored" = 1
+      - name: Materialize all seven work queues
+        run: python3 bin/editorial_work.py --db output/wiki.sqlite --report output/editorial-work.json
+      - name: Recover missing topic identities and facts
+        run: python3 bin/complete_remaining.py --db output/wiki.sqlite --agent 'myBlueBot/2.0 (https://mybluebot.com)'
+      - name: Verify and preserve current work
+        if: always()
+        run: |
+          test -s output/wiki.sqlite
+          python3 bin/editorial_work.py --db output/wiki.sqlite --report output/editorial-work.json
+          python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert not d.execute('PRAGMA foreign_key_check').fetchall()"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: complete-editorial
+          path: output/
+          if-no-files-found: error
