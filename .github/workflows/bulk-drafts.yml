@@ -15,7 +15,7 @@ concurrency:
 jobs:
   draft:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -45,7 +45,7 @@ jobs:
           for run in $(retry_gh run list --workflow bulk-drafts.yml --status completed --limit 12 --json databaseId --jq '.[].databaseId'); do
             rm -rf output
             mkdir -p output
-            if retry_gh run download "$run" -n bulk-drafts -D output && PYTHONPATH=bin python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=4006; assert d.execute('SELECT count(*) FROM wiki_candidates').fetchone()[0]>=11780; assert d.execute('SELECT count(*) FROM rewrite_facts').fetchone()[0]>=1000; assert not d.execute('PRAGMA foreign_key_check').fetchall()"; then
+            if retry_gh run download "$run" -n bulk-drafts -D output && PYTHONPATH=bin python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=26127; assert d.execute('SELECT count(*) FROM wiki_candidates').fetchone()[0]>=11780; assert d.execute('SELECT count(*) FROM rewrite_facts').fetchone()[0]>=5000; assert not d.execute('PRAGMA foreign_key_check').fetchall()"; then
               echo "Restored valid checkpoint from run $run"
               restored=1
               break
@@ -80,8 +80,16 @@ jobs:
           counts={t:db.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in ('rewrite_facts','rewrite_labels','rewrite_unavailable')}
           with open('output/start-counts.json','w') as f:json.dump(counts,f)
           PY
-          if [ "${{ github.event_name }}" = push ] && [ -f output/batch-status.txt ] && grep -qx paused_external_service output/batch-status.txt; then
-            echo "Offline synthesis committed; respect prior API cooldown until scheduled retry."
+          if [ -f output/batch-status.txt ] && grep -qx paused_external_service output/batch-status.txt && python3 - <<'PY'
+          import datetime,json
+          p=json.load(open('deploy/progress.json'))
+          last=datetime.datetime.fromisoformat(p['checked_at'].replace('Z','+00:00'))
+          elapsed=(datetime.datetime.now(datetime.timezone.utc)-last).total_seconds()
+          print('Seconds since latest recorded pause:',round(elapsed))
+          raise SystemExit(0 if p.get('status')=='paused_external_service' and elapsed<3600 else 1)
+          PY
+          then
+            echo "Respect prior API cooldown; retry at next scheduled run."
             exit 0
           fi
           printf 'batch_finished\n' > output/batch-status.txt
