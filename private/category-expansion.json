@@ -36,9 +36,9 @@
       "uk": "Походження людини"
     },
     "topics": [
+      "controlled-fire",
       "homo-sapiens",
-      "stone-tools",
-      "controlled-fire"
+      "stone-tools"
     ]
   },
   "agriculture": {
@@ -65,10 +65,10 @@
     },
     "topics": [
       "athenian-democracy",
-      "magna-carta",
-      "un-founded",
+      "berlin-wall-fall",
       "haiti-independence",
-      "berlin-wall-fall"
+      "magna-carta",
+      "un-founded"
     ]
   },
   "medicine": {
@@ -95,10 +95,10 @@
       "uk": "Технології й транспорт"
     },
     "topics": [
+      "apollo",
       "gutenberg-printing",
-      "wright-flight",
       "web",
-      "apollo"
+      "wright-flight"
     ]
   },
   "geography": {
@@ -111,8 +111,8 @@
       "uk": "Географія й подорожі"
     },
     "topics": [
-      "silk-roads",
-      "atlantic-contact"
+      "atlantic-contact",
+      "silk-roads"
     ]
   }
 }

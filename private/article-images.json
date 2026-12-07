@@ -12,6 +12,19 @@
       "uk": "Глиняна клинописна табличка з описом храмового майна"
     }
   },
+  "berlin-wall-fall": {
+    "file": "berlin-wall-fall.webp",
+    "width": 1200,
+    "height": 818,
+    "captions": {
+      "cs": "Odstraňování části Berlínské zdi v listopadu 1989",
+      "sk": "Odstraňovanie časti Berlínskeho múru v novembri 1989",
+      "en": "Chipping away part of the Berlin Wall in November 1989",
+      "pl": "Usuwanie fragmentu muru berlińskiego w listopadzie 1989 roku",
+      "de": "Abtragen eines Stücks der Berliner Mauer im November 1989",
+      "uk": "Демонтаж частини Берлінського муру в листопаді 1989 року"
+    }
+  },
   "cretaceous-extinction": {
     "file": "cretaceous-extinction.webp",
     "width": 715,
@@ -23,6 +36,19 @@
       "pl": "Topografia radarowa półwyspu Jukatan ze śladami krateru Chicxulub",
       "de": "Radar-Topografie der Halbinsel Yucatán mit Spuren des Chicxulub-Kraters",
       "uk": "Радарна топографія півострова Юкатан зі слідами кратера Чиксулуб"
+    }
+  },
+  "apollo": {
+    "file": "apollo.webp",
+    "width": 861,
+    "height": 900,
+    "captions": {
+      "cs": "Astronaut Buzz Aldrin na povrchu Měsíce při misi Apollo 11",
+      "sk": "Astronaut Buzz Aldrin na povrchu Mesiaca počas misie Apollo 11",
+      "en": "Astronaut Buzz Aldrin on the lunar surface during Apollo 11",
+      "pl": "Astronauta Buzz Aldrin na powierzchni Księżyca podczas misji Apollo 11",
+      "de": "Astronaut Buzz Aldrin während Apollo 11 auf der Mondoberfläche",
+      "uk": "Астронавт Базз Олдрін на поверхні Місяця під час місії «Аполлон-11»"
     }
   }
 }

@@ -9,6 +9,16 @@
     "candidate_sha256": "8a102c2c0333fc68168d34275f372b766a4a7f9959378efd2b11f39d7d476b87",
     "sha256": "ca496262e51d103f5bd1ecba23d961fb3817993a949e33e376a2041c220ca728"
   },
+  "berlin-wall-fall": {
+    "source": "https://commons.wikimedia.org/wiki/File:Chipping_off_a_piece_of_the_Berlin_Wall.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Chipping_off_a_piece_of_the_Berlin_Wall.jpg/1280px-Chipping_off_a_piece_of_the_Berlin_Wall.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "rights": "Public domain",
+    "kind": "photograph",
+    "width": 1200,
+    "height": 818,
+    "candidate_sha256": "da2893c25011b3f69035634cd9a3f78a2226db2c13b90d82a6201d349864c0c1",
+    "sha256": "9c8a19e096422609af40a9bfddf30f115e6dce83e579e5c683b625ac31e55a66"
+  },
   "cretaceous-extinction": {
     "source": "https://commons.wikimedia.org/wiki/File:Chicxulub_radar_topography.jpg",
     "image": "https://upload.wikimedia.org/wikipedia/commons/9/9c/Chicxulub_radar_topography.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
@@ -18,5 +28,15 @@
     "height": 799,
     "candidate_sha256": "1b31ff499cf97d1b6ca86f41e8a5f3432a48f2b0f8718d49e8f090ba87d44207",
     "sha256": "4c37fda1fac34a20c84a18e5d34c42892ca69222951693d182c2a45ff1b3d4b1"
+  },
+  "apollo": {
+    "source": "https://commons.wikimedia.org/wiki/File:AS11-40-5903_(22078734751).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/AS11-40-5903_%2822078734751%29.jpg/1280px-AS11-40-5903_%2822078734751%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "rights": "Public domain",
+    "kind": "photograph",
+    "width": 861,
+    "height": 900,
+    "candidate_sha256": "802ad536e5f2b481fed819cbccac3eac486b6d63ae1c65c0234d6fd9e7920e76",
+    "sha256": "c957d1b5062377a609c7d6e118e4b907daa3ae8a988357761a9ebb832874df3e"
   }
 }
