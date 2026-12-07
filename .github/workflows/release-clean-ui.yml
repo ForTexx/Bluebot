@@ -52,6 +52,17 @@ jobs:
           docker run -d --name bluebot -p 127.0.0.1:10000:10000 -e RENDER_EXTERNAL_URL=https://example.invalid bluebot-release
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:10000/cs/ >/tmp/home && break; sleep 1; done
           grep -q 'Historická časová osa' /tmp/home
+          python3 - <<'PY'
+          import json,urllib.request,html
+          cats=json.load(open('private/category-expansion.json'))
+          for key,entry in cats.items():
+              for lang,label in entry['labels'].items():
+                  page=urllib.request.urlopen(f'http://127.0.0.1:10000/{lang}/category/{key}/').read().decode()
+                  assert html.escape(label) in page, (key,lang)
+                  for topic in entry['topics']:
+                      assert f'/{lang}/clanky/{topic}/' in page, (key,lang,topic)
+          print('PASS: eight expanded categories in six languages')
+          PY
           curl -fsS 'http://127.0.0.1:10000/cs/clanky/universe/' >/tmp/universe
           grep -q '<h2>Jak poznáváme minulost</h2>' /tmp/universe
           grep -q 'Otevřené otázky' /tmp/universe
