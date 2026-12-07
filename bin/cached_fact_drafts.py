@@ -16,6 +16,13 @@ def title_for(db,qid,names,lang):
     if len(rows)==1 and rows[0][0].strip():return rows[0][0],None
     for src in PRIORITY:
         if names.get(src):return names[src],src
+    # A linked Wikipedia title is an attested original name, not a translation.
+    # Choose only editions with an unambiguous title for the same QID.
+    other=db.execute("""SELECT edition,min(title) FROM wiki_candidates
+        WHERE wikidata=? AND length(trim(title))>0 GROUP BY edition
+        HAVING count(DISTINCT title)=1
+        ORDER BY CASE WHEN edition='en' THEN 0 ELSE 1 END,edition LIMIT 1""",(qid,)).fetchone()
+    if other:return other[1],other[0]
     return None,None
 def localized(name,src,lang):
     return name if not src else f'{name} ({LANG_TAG[lang]}: {src})'
