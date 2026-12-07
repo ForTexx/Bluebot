@@ -3,6 +3,7 @@
 import argparse, hashlib, json, re, sqlite3, time
 from pathlib import Path
 from collections import Counter
+LANGS=('cs','sk','en','de','pl','uk')
 
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS translations (
@@ -31,20 +32,35 @@ def connect(path):
     return d
 
 def prepare(d, source, catalogue):
-    editions={r[0] for r in read(catalogue,'SELECT code FROM editions')}
+    editions=set(LANGS)
+    # The previous all-language artifact remains archived on GitHub; active SQLite is six-language only.
+    with d:
+        d.execute("DELETE FROM translations WHERE lang NOT IN (?,?,?,?,?,?)",LANGS)
     published={(r[0],r[1]):r[2:] for r in read(source,"SELECT topic,lang,slug,title,body,date_label FROM articles WHERE status='published'")}
     sources=read(source,"SELECT topic,title,body,date_label,slug FROM articles WHERE lang='en' AND status='published' ORDER BY topic")
     if not sources:raise ValueError('No published English source articles')
+    published_topics={r[0] for r in sources}
+    authored={}
+    with sqlite3.connect(Path(catalogue).resolve().as_uri()+'?mode=ro',uri=True) as c:
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='longform_articles'").fetchone():
+            for topic,lang,title,body,evidence in c.execute("SELECT topic_key,lang,title,body,evidence_json FROM longform_articles WHERE lang IN (?,?,?,?,?,?)",LANGS):
+                if topic not in published_topics and title and body and len(body.split())>=700:
+                    authored[(topic,lang)]=(title,body,evidence)
+    for (topic,lang),(title,body,evidence) in sorted(authored.items()):
+        if lang=='en':sources.append((topic,title,body,'',topic.lower()))
     with d:
         for topic,title,body,date,slug in sources:
             digest=hashlib.sha256((title+'\n'+body+'\n'+date).encode()).hexdigest()
             d.execute("INSERT INTO translation_sources VALUES(?,?,?,?,?,?) ON CONFLICT(topic) DO UPDATE SET title=excluded.title,body=excluded.body,date_label=excluded.date_label,slug=excluded.slug,sha256=excluded.sha256",(topic,title,body,date,slug,digest))
-            for lang in sorted(editions|{l for t,l in published if t==topic}):
+            for lang in sorted(editions):
                 if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',lang):raise ValueError('Unexpected edition: '+lang)
                 d.execute("INSERT INTO translations(topic,lang,slug,source_sha256,state) VALUES(?,?,?,?,'pending') ON CONFLICT(topic,lang) DO UPDATE SET slug=excluded.slug,source_sha256=excluded.source_sha256,title=NULL,body=NULL,date_label=NULL,engine=NULL,state='pending',attempts=0,last_error=NULL,updated=CURRENT_TIMESTAMP WHERE translations.source_sha256!=excluded.source_sha256",(topic,lang,slug,digest))
                 if (topic,lang) in published:
                     pslug,ptitle,pbody,pdate=published[(topic,lang)]
                     d.execute("UPDATE translations SET slug=?,title=?,body=?,date_label=?,engine='published source',state='published',last_error=NULL WHERE topic=? AND lang=?",(pslug,ptitle,pbody,pdate,topic,lang))
+                elif (topic,lang) in authored:
+                    at,ab,ev=authored[(topic,lang)]
+                    d.execute("UPDATE translations SET title=?,body=?,date_label=?,engine='editorial draft',state='needs_review',last_error=NULL WHERE topic=? AND lang=?",(at,ab,date,topic,lang))
                 else:
                     d.execute("UPDATE translations SET state='needs_review',engine='previous published snapshot' WHERE topic=? AND lang=? AND state='published'",(topic,lang))
 
@@ -68,6 +84,8 @@ def report(d,out):
     print(json.dumps({k:v for k,v in summary.items() if k!='by_language'}),flush=True)
 
 def translate_batch(d,limit,seconds):
+    if not d.execute("SELECT 1 FROM translations WHERE state IN ('pending','retry','no_direct_model') LIMIT 1").fetchone():
+        print('NO_PENDING_TRANSLATIONS',flush=True);return
     import argostranslate.package as pkg
     import argostranslate.translate as tr
     from importlib.metadata import version
