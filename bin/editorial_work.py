@@ -2,6 +2,7 @@
 import argparse,json,sqlite3
 from pathlib import Path
 from all_articles import queue,report
+from editorial_batches import assign
 DDL="""CREATE TABLE IF NOT EXISTS editorial_work(
  topic_key TEXT NOT NULL,lang TEXT NOT NULL,stage TEXT NOT NULL,state TEXT NOT NULL,
  PRIMARY KEY(topic_key,lang,stage));
@@ -24,7 +25,10 @@ def sync(db):
           WHEN EXISTS(SELECT 1 FROM editorial_work f WHERE f.topic_key=editorial_work.topic_key AND f.lang=editorial_work.lang AND f.stage='facts' AND f.state IN ('fact_draft_ready','verified','done')) THEN 'ready_for_author'
           ELSE 'blocked_on_facts' END WHERE stage='writing' AND state NOT IN ('verified','done')""")
         db.execute("""DELETE FROM editorial_work WHERE state NOT IN ('verified','done') AND NOT EXISTS(SELECT 1 FROM rewrite_tasks t WHERE t.topic_key=editorial_work.topic_key AND t.lang=editorial_work.lang) AND NOT EXISTS(SELECT 1 FROM longform_articles a WHERE a.topic_key=editorial_work.topic_key AND a.lang=editorial_work.lang)""")
+    batch_report=assign(db)
     out=report(db)
+    out['editorial_batches']=batch_report
+    out['editorial_batch_size']=1000
     out['editorial_stages']=[dict(stage=s,state=t,count=n) for s,t,n in db.execute('SELECT stage,state,count(*) FROM editorial_work GROUP BY stage,state ORDER BY stage,state')]
     out['longform_drafts']=db.execute('SELECT count(*) FROM longform_articles').fetchone()[0]
     assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
