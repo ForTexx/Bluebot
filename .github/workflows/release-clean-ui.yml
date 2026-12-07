@@ -28,6 +28,11 @@ jobs:
           curl -fsS 'http://127.0.0.1:10000/cs/clanky/solar-system/' >/tmp/solar
           grep -q '<h2>Jak vznikaly planety</h2>' /tmp/solar
           grep -q 'Důkazy o minulosti' /tmp/solar
+          curl -fsS 'http://127.0.0.1:10000/cs/clanky/berlin-wall-fall/' >/tmp/berlin
+          grep -q '<h2>Otevření hranice</h2>' /tmp/berlin
+          curl -fsS 'http://127.0.0.1:10000/cs/period/modern/' | grep -q 'Pád Berlínské zdi'
+          curl -fsS 'http://127.0.0.1:10000/cs/suggest/?q=berlinske' | python3 -c "import json,sys; assert any('berlin-wall-fall' in x['url'] for x in json.load(sys.stdin))"
+          for lang in cs sk en pl de uk; do curl -fsS "http://127.0.0.1:10000/$lang/clanky/berlin-wall-fall/" >/dev/null; done
           ! grep -qi 'wikipedia\|wikipedie\|licence\|použití obsahu' /tmp/home
           curl -fsS 'http://127.0.0.1:10000/cs/suggest/?q=vesmir' | python3 -c "import json,sys; d=json.load(sys.stdin); assert d and all(x['kind']=='article' for x in d)"
           curl -fsS 'http://127.0.0.1:10000/cs/?page=2' >/tmp/page2
