@@ -45,6 +45,7 @@ jobs:
           python3 -m py_compile bin/local_author_six.py
           python3 tests/test_longform_sections.py
           python3 tests/test_saved_sections.py
+          python3 tests/test_research_inputs.py
           python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --plan-only
       - name: Record batch baseline
         id: baseline
@@ -71,7 +72,7 @@ jobs:
           python3 bin/live_editorial_progress.py output/editorial-six.sqlite &
           reporter=$!
           trap 'kill "$reporter" 2>/dev/null || true' EXIT
-          python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --limit 1 --seconds 660
+          python3 bin/local_author_six.py --catalogue catalogue/wiki.sqlite --out output --limit 8 --seconds 660
           kill "$reporter" 2>/dev/null || true
           wait "$reporter" 2>/dev/null || true
           python3 bin/live_editorial_progress.py output/editorial-six.sqlite --once --finished
@@ -129,7 +130,7 @@ jobs:
           day=$(date -u +%F)
           if [ "$(cat /tmp/author-translate)" = yes ]; then
             n=$(gh run list --workflow all-edition-translations.yml --branch main --created ">=$day" --limit 100 --json databaseId --jq length)
-            if [ "$n" -lt 12 ]; then gh workflow run all-edition-translations.yml --ref main; fi
+            if [ "$n" -lt 48 ]; then gh workflow run all-edition-translations.yml --ref main; fi
           fi
           n=$(gh run list --workflow six-language-local-author.yml --branch main --created ">=$day" --limit 100 --json conclusion --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")] | length')
           if [ "$(cat /tmp/author-next)" = yes ] && [ "$n" -lt 48 ]; then
