@@ -43,6 +43,10 @@ jobs:
             ${{ runner.temp }}/mybluebot-checkpoint/completion-status.txt
             ${{ runner.temp }}/mybluebot-checkpoint/editorial-batches/
           if-no-files-found: error
+      - name: Validate curated topic-specific public-domain images
+        run: |
+          python3 -m pip install Pillow
+          python3 bin/import_public_images.py
       - run: docker build -f deploy/Render.Dockerfile -t bluebot-release .
       - run: |
           docker run -d --name bluebot -p 127.0.0.1:10000:10000 -e RENDER_EXTERNAL_URL=https://example.invalid bluebot-release
@@ -67,6 +71,20 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:10000/progress.json)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:10000/cs/)" = 405
           curl -fsSI http://127.0.0.1:10000/cs/ | grep -qi 'x-frame-options: DENY'
+          python3 - <<'PY'
+          import json, urllib.request
+          m=json.load(open('private/article-images.json'))
+          assert m
+          for topic,img in m.items():
+              for lang in ('cs','sk','en','pl','de','uk'):
+                  url=f'http://127.0.0.1:10000/{lang}/clanky/{topic}/'
+                  html=urllib.request.urlopen(url).read().decode()
+                  assert '/assets/history/'+img['file'] in html, (topic,lang)
+              with urllib.request.urlopen('http://127.0.0.1:10000/assets/history/'+img['file']) as res:
+                  data=res.read()
+                  assert data[:4]==b'RIFF' and data[8:12]==b'WEBP',topic
+          print('PASS: approved topic images and six localized article routes',len(m))
+          PY
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - run: |
           node <<'JS'
@@ -77,7 +95,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f private/render-snapshot.sqlite private/render-stats.json
+          git add -f private/render-snapshot.sqlite private/render-stats.json private/article-images.json private/image-provenance.json public/assets/history/
           if ! git diff --cached --quiet; then
             git commit -m "Consolidate all editorial checkpoints into validated public snapshot"
           fi
