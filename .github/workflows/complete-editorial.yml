@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/complete-editorial.yml']
   schedule:
-    - cron: '23 */6 * * *'
+    - cron: '23 */2 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,10 +27,10 @@ jobs:
         run: |
           day=$(date -u +%F)
           month=$(date -u +%Y-%m-01)
-          daily=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$day" --limit 100 --json databaseId --jq length)
-          monthly=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$month" --limit 130 --json databaseId --jq length)
-          echo "Daily attempts: $daily / 4; monthly attempts: $monthly / 120"
-          if [ "$daily" -gt 4 ] || [ "$monthly" -gt 120 ]; then
+          daily=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$day" --limit 100 --json conclusion --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")] | length')
+          monthly=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$month" --limit 400 --json conclusion --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")] | length')
+          echo "Daily attempts: $daily / 12; monthly attempts: $monthly / 360"
+          if [ "$daily" -gt 12 ] || [ "$monthly" -gt 360 ]; then
             echo "allowed=false" >> "$GITHUB_OUTPUT"
             echo "Local editorial workflow budget reached; no data requests."
           else
@@ -119,9 +119,9 @@ jobs:
           then
             day=$(date -u +%F)
             month=$(date -u +%Y-%m-01)
-            daily=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$day" --limit 100 --json databaseId --jq length)
-            monthly=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$month" --limit 130 --json databaseId --jq length)
-            if [ "$daily" -lt 4 ] && [ "$monthly" -lt 120 ]; then
+            daily=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$day" --limit 100 --json conclusion --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")] | length')
+            monthly=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$month" --limit 400 --json conclusion --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")] | length')
+            if [ "$daily" -lt 12 ] && [ "$monthly" -lt 360 ]; then
               sleep 30
               gh workflow run complete-editorial.yml --ref main
             else
