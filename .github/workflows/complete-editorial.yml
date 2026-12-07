@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/complete-editorial.yml']
   schedule:
-    - cron: '23 * * * *'
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,31 +15,58 @@ concurrency:
 jobs:
   editorial:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 8
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: feature/encyclopedia-v1
+      - name: Enforce conservative workflow budget
+        id: budget
+        run: |
+          day=$(date -u +%F)
+          month=$(date -u +%Y-%m-01)
+          daily=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$day" --limit 100 --json databaseId --jq length)
+          monthly=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$month" --limit 130 --json databaseId --jq length)
+          echo "Daily attempts: $daily / 4; monthly attempts: $monthly / 120"
+          if [ "$daily" -gt 4 ] || [ "$monthly" -gt 120 ]; then
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "Local editorial workflow budget reached; no data requests."
+          else
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Restore verified checkpoint
+        id: restore
+        if: steps.budget.outputs.allowed == 'true'
         run: |
           mkdir -p output
           restored=0
-          for run in $(gh run list --workflow complete-editorial.yml --status completed --limit 10 --json databaseId --jq '.[].databaseId') 47783961866; do
+          for run in $(gh api 'repos/ForTexx/Bluebot/actions/artifacts?name=complete-editorial&per_page=100' --jq '.artifacts[] | select(.expired==false) | .workflow_run.id' | awk '!seen[$0]++' | head -15) 47783961866; do
             rm -rf output
             mkdir -p output
             for artifact in complete-editorial bulk-drafts; do
               if gh run download "$run" -n "$artifact" -D output && python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert d.execute('SELECT count(*) FROM rewrite_enriched').fetchone()[0]>=30804; assert d.execute('SELECT count(*) FROM wiki_candidates').fetchone()[0]>=11780; assert d.execute('SELECT count(*) FROM rewrite_facts').fetchone()[0]>=5525"; then
                 restored=1
+                restored_run=$run
                 break 2
               fi
             done
           done
           test "$restored" = 1
+          if [ -f output/completion-status.txt ] && grep -qx paused_external_service output/completion-status.txt; then
+            last=$(gh run view "$restored_run" --json updatedAt --jq .updatedAt)
+            elapsed=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+            if [ "$elapsed" -lt 3600 ]; then
+              echo "cooldown=true" >> "$GITHUB_OUTPUT"
+              echo "External service cooldown still active; preserve checkpoint."
+            fi
+          fi
       - name: Materialize all seven work queues
+        if: steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
         run: python3 bin/editorial_work.py --db output/wiki.sqlite --report output/editorial-work.json
       - name: Record checkpoint before processing
+        if: steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
         run: |
           python3 - <<'PY'
           import sqlite3,json,pathlib
@@ -50,24 +77,57 @@ jobs:
           pathlib.Path('output/before.json').write_text(json.dumps(counts))
           PY
       - name: Recover missing topic identities and facts
+        if: steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
         run: python3 bin/complete_remaining.py --db output/wiki.sqlite --agent 'myBlueBot/2.0 (https://mybluebot.com)'
       - name: Verify and preserve current work
-        if: always()
+        if: always() && steps.restore.outcome == 'success' && steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
         run: |
           test -s output/wiki.sqlite
           python3 bin/editorial_work.py --db output/wiki.sqlite --report output/editorial-work.json
           python3 -c "import sqlite3; d=sqlite3.connect('output/wiki.sqlite'); assert not d.execute('PRAGMA foreign_key_check').fetchall()"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.restore.outcome == 'success' && steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
         with:
           name: complete-editorial
           path: output/
           if-no-files-found: error
       - name: Continue only when useful work was completed
-        if: success()
+        if: success() && steps.budget.outputs.allowed == 'true' && steps.restore.outputs.cooldown != 'true'
         run: |
-          if ! grep -qx batch_finished output/completion-status.txt; then
-            echo "External service paused. Hourly schedule will retry."
+          if ! grep -Eq '^(batch_finished|budget_paused)
+            exit 0
+          fi
+          if python3 - <<'PY'
+          import sqlite3,json
+          before=json.load(open('output/before.json'))
+          with sqlite3.connect('output/wiki.sqlite') as d:
+              after={t:d.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in before}
+              identity=d.execute("SELECT count(*) FROM wiki_candidates c LEFT JOIN identity_checks k ON c.edition=k.edition AND c.pageid=k.pageid WHERE (c.wikidata IS NULL OR c.wikidata='') AND k.pageid IS NULL").fetchone()[0]
+              broader=d.execute("SELECT count(DISTINCT f.qid) FROM rewrite_facts f JOIN rewrite_tasks t ON t.topic_key=f.qid LEFT JOIN broaden_checked b ON b.qid=f.qid WHERE t.state IN ('needs_facts','needs_translation_or_facts') AND b.qid IS NULL").fetchone()[0]
+              newfacts=d.execute("SELECT count(DISTINCT p.topic_key) FROM rewrite_pages p LEFT JOIN rewrite_facts f ON f.qid=p.topic_key LEFT JOIN rewrite_unavailable u ON u.qid=p.topic_key WHERE p.topic_key LIKE 'Q%' AND f.qid IS NULL AND u.qid IS NULL").fetchone()[0]
+              needed=set()
+              for (r,) in d.execute('SELECT relations FROM rewrite_facts'):
+                  for ids in json.loads(r).values():needed.update(ids)
+              needed.difference_update(q for (q,) in d.execute('SELECT qid FROM rewrite_labels'))
+          print('Remaining API work',identity,broader,newfacts,len(needed))
+          raise SystemExit(0 if any(after[t]>before[t] for t in before) and identity+broader+newfacts+len(needed)>0 else 1)
+          PY
+          then
+            day=$(date -u +%F)
+            month=$(date -u +%Y-%m-01)
+            daily=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$day" --limit 100 --json databaseId --jq length)
+            monthly=$(gh run list --workflow complete-editorial.yml --branch main --created ">=$month" --limit 130 --json databaseId --jq length)
+            if [ "$daily" -lt 4 ] && [ "$monthly" -lt 120 ]; then
+              sleep 30
+              gh workflow run complete-editorial.yml --ref main
+            else
+              echo "Local run budget reached; next eligible schedule will resume."
+            fi
+          else
+            echo "No further productive API batch; editorial writing and review remain separate."
+          fi
+ output/completion-status.txt; then
+            echo "External service paused. Scheduled retry will respect cooldown."
             exit 0
           fi
           if python3 - <<'PY'
