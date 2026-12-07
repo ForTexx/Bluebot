@@ -22,6 +22,9 @@ jobs:
           docker run -d --name bluebot -p 127.0.0.1:10000:10000 -e RENDER_EXTERNAL_URL=https://example.invalid bluebot-release
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:10000/cs/ >/tmp/home && break; sleep 1; done
           grep -q 'Historická časová osa' /tmp/home
+          curl -fsS 'http://127.0.0.1:10000/cs/clanky/universe/' >/tmp/universe
+          grep -q '<h2>Jak poznáváme minulost</h2>' /tmp/universe
+          grep -q 'Otevřené otázky' /tmp/universe
           ! grep -qi 'wikipedia\|wikipedie\|licence\|použití obsahu' /tmp/home
           curl -fsS 'http://127.0.0.1:10000/cs/suggest/?q=vesmir' | python3 -c "import json,sys; d=json.load(sys.stdin); assert d and all(x['kind']=='article' for x in d)"
           curl -fsS 'http://127.0.0.1:10000/cs/?page=2' >/tmp/page2
