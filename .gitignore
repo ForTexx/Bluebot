@@ -1,6 +1,0 @@
-private/config.php
-private/*.sqlite*
-__pycache__/
-*.log
-
-*.pyc

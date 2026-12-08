@@ -1,1 +1,0 @@
-Resume the validated checkpoint from run 47655524365 after the service backoff; process one bounded batch.
