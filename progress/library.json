@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-08T03:44:30.733016+00:00",
+  "checked_at": "2026-12-08T06:06:41.767425+00:00",
   "topics": 6306,
   "language_tasks": 37836,
   "states": {
@@ -9,11 +9,11 @@
   },
   "fact_texts": 30816,
   "saved_article_texts": 5,
-  "candidate_images": 5737,
-  "topics_with_candidate": 2601,
+  "candidate_images": 6688,
+  "topics_with_candidate": 3019,
   "articles_with_candidate": 1,
   "six_language_draft_topics": 0,
   "articles_with_verified_image": 0,
   "published_articles": 0,
-  "run_id": 47981129336
+  "run_id": 47999452259
 }
