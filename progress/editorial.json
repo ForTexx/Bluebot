@@ -1,11 +1,11 @@
 {
   "language_tasks": 37836,
   "states": {
-    "in_progress": 4,
+    "in_progress": 3,
     "needs_evidence": 7060,
-    "needs_revision": 56,
+    "needs_revision": 54,
     "pending": 30710,
-    "retry": 6
+    "retry": 9
   },
   "longform_drafts": 0,
   "languages": [
@@ -20,8 +20,8 @@
   "saved_sections": 12,
   "partial_articles": 5,
   "saved_words": 3086,
-  "research_topics": 8,
+  "research_topics": 9,
   "workers": 4,
-  "run_id": 47979244167,
-  "checked_at": "2026-12-08T03:44:04.883351+00:00"
+  "run_id": 47981114941,
+  "checked_at": "2026-12-08T03:57:12.516924+00:00"
 }
