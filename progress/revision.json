@@ -9,12 +9,13 @@
   "revision_states": {
     "in_progress": 119,
     "needs_review": 2,
-    "needs_revision": 35
+    "needs_revision": 34,
+    "retry": 1
   },
   "revised_drafts": 2,
-  "saved_sections": 100,
+  "saved_sections": 101,
   "partial_articles": 37,
-  "saved_words": 19221,
-  "run_id": 47990606647,
-  "checked_at": "2026-12-08T05:08:29.715477+00:00"
+  "saved_words": 19341,
+  "run_id": 47991908324,
+  "checked_at": "2026-12-08T05:16:13.034373+00:00"
 }
