@@ -3,9 +3,9 @@
   "states": {
     "in_progress": 9,
     "needs_evidence": 7061,
-    "needs_revision": 37,
+    "needs_revision": 34,
     "pending": 30710,
-    "retry": 19
+    "retry": 22
   },
   "longform_drafts": 0,
   "languages": [
@@ -17,11 +17,11 @@
     "uk"
   ],
   "fact_texts": 30816,
-  "saved_sections": 20,
-  "partial_articles": 9,
-  "saved_words": 4902,
-  "research_topics": 25,
+  "saved_sections": 24,
+  "partial_articles": 11,
+  "saved_words": 5896,
+  "research_topics": 27,
   "workers": 4,
-  "run_id": 48207364707,
-  "checked_at": "2026-12-09T01:53:07.197094+00:00"
+  "run_id": 48208550584,
+  "checked_at": "2026-12-09T02:05:57.699996+00:00"
 }
