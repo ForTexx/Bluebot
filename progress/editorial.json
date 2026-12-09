@@ -1,11 +1,11 @@
 {
   "language_tasks": 37836,
   "states": {
-    "in_progress": 12,
+    "in_progress": 10,
     "needs_evidence": 7061,
-    "needs_revision": 41,
+    "needs_revision": 40,
     "pending": 30710,
-    "retry": 12
+    "retry": 15
   },
   "longform_drafts": 0,
   "languages": [
@@ -17,11 +17,11 @@
     "uk"
   ],
   "fact_texts": 30816,
-  "saved_sections": 15,
-  "partial_articles": 7,
-  "saved_words": 3969,
+  "saved_sections": 19,
+  "partial_articles": 8,
+  "saved_words": 4708,
   "research_topics": 23,
   "workers": 4,
-  "run_id": 48203523992,
-  "checked_at": "2026-12-09T01:31:10.320499+00:00"
+  "run_id": 48205517313,
+  "checked_at": "2026-12-09T01:44:22.365330+00:00"
 }
