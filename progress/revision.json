@@ -7,15 +7,15 @@
     "verified_existing": 4
   },
   "revision_states": {
-    "in_progress": 25,
+    "in_progress": 24,
     "needs_review": 2,
-    "needs_revision": 127,
+    "needs_revision": 128,
     "retry": 2
   },
   "revised_drafts": 2,
-  "saved_sections": 321,
-  "partial_articles": 131,
-  "saved_words": 47027,
-  "run_id": 48783962309,
-  "checked_at": "2026-12-11T12:44:24.880482+00:00"
+  "saved_sections": 323,
+  "partial_articles": 132,
+  "saved_words": 47167,
+  "run_id": 48785199608,
+  "checked_at": "2026-12-11T12:48:42.916512+00:00"
 }
