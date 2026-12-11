@@ -2,11 +2,11 @@
   "language_tasks": 37836,
   "states": {
     "in_progress": 23,
-    "needs_evidence": 7052,
+    "needs_evidence": 7051,
     "needs_review": 1,
     "needs_revision": 10,
-    "pending": 30705,
-    "retry": 45
+    "pending": 30704,
+    "retry": 47
   },
   "longform_drafts": 1,
   "languages": [
@@ -23,6 +23,6 @@
   "saved_words": 11558,
   "research_topics": 83,
   "workers": 4,
-  "run_id": 48766821563,
-  "checked_at": "2026-12-11T11:01:51.888417+00:00"
+  "run_id": 48769204795,
+  "checked_at": "2026-12-11T11:04:11.638866+00:00"
 }
