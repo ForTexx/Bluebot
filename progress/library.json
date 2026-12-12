@@ -1,21 +1,21 @@
 {
-  "checked_at": "2026-12-12T03:56:32.701621+00:00",
+  "checked_at": "2026-12-12T05:49:26.410708+00:00",
   "topics": 6306,
   "language_tasks": 37836,
   "states": {
-    "article_draft": 23,
+    "article_draft": 25,
     "needs_evidence": 7020,
-    "needs_expansion": 30787,
+    "needs_expansion": 30785,
     "ready_for_review": 1,
     "translation_needs_review": 5
   },
   "fact_texts": 30816,
-  "saved_article_texts": 29,
+  "saved_article_texts": 31,
   "candidate_images": 6909,
   "topics_with_candidate": 3131,
-  "articles_with_candidate": 13,
+  "articles_with_candidate": 14,
   "six_language_draft_topics": 1,
   "articles_with_verified_image": 0,
   "published_articles": 0,
-  "run_id": 48927896197
+  "run_id": 48938233863
 }
