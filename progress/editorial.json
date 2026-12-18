@@ -5,8 +5,8 @@
     "needs_evidence": 7050,
     "needs_review": 1,
     "needs_revision": 11,
-    "pending": 30680,
-    "retry": 63
+    "pending": 30679,
+    "retry": 64
   },
   "longform_drafts": 1,
   "languages": [
@@ -21,8 +21,8 @@
   "saved_sections": 52,
   "partial_articles": 28,
   "saved_words": 13990,
-  "research_topics": 102,
+  "research_topics": 103,
   "workers": 4,
-  "run_id": 50235661470,
-  "checked_at": "2026-12-18T05:56:22.541958+00:00"
+  "run_id": 50236018455,
+  "checked_at": "2026-12-18T06:06:18.039813+00:00"
 }
