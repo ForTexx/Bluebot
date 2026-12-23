@@ -8,13 +8,12 @@
   },
   "revision_states": {
     "needs_review": 2,
-    "needs_revision": 153,
-    "retry": 1
+    "needs_revision": 154
   },
   "revised_drafts": 2,
-  "saved_sections": 378,
-  "partial_articles": 155,
-  "saved_words": 53609,
-  "run_id": 51227609795,
-  "checked_at": "2026-12-23T02:26:44.714609+00:00"
+  "saved_sections": 380,
+  "partial_articles": 156,
+  "saved_words": 53872,
+  "run_id": 51228109056,
+  "checked_at": "2026-12-23T02:40:25.770307+00:00"
 }
